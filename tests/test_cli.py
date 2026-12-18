@@ -49,3 +49,12 @@ class TraceTest(unittest.TestCase):
         self.assertEqual(trace["code_now"][0]["path"], "cache.py")
         self.assertIn("article_key", trace["code_now"][0]["lines"])
         self.assertFalse(trace["sent"])
+
+    def test_compare_reports_evidence_without_a_provider(self):
+        output = subprocess.check_output([sys.executable, ROOT / "examples/compare.py"], cwd=ROOT)
+        results = [json.loads(line) for line in output.splitlines()]
+        self.assertEqual(len(results), 6)
+        self.assertFalse(any(item["sent"] for item in results))
+        self.assertEqual(results[1]["question"], results[4]["question"])
+        self.assertEqual(results[1]["initial_files"], ["worker.py"])
+        self.assertEqual(results[4]["initial_files"], [])
