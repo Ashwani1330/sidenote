@@ -4,7 +4,7 @@
 
 Copy a sentence from Zed, open SideNote and ask a follow-up. SideNote can find the question that prompted the reply and the code it refers to. The exchange stays out of your main thread.
 
-[Quick start](#quick-start) · [How it works](docs/architecture.md) · [Privacy](docs/privacy.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) · [How it works](docs/architecture.md) · [Privacy](docs/privacy.md) · [Next steps](NEXT_STEPS.md) · [Contributing](CONTRIBUTING.md)
 
 <p align="center">
   <img src="docs/assets/sidenote.png" width="564" alt="SideNote showing a selected sentence about a cache key, a follow-up question and an answer with Python code and a table of translations.">
@@ -76,4 +76,5 @@ A workspace match depends on saved local transcripts. SideNote has no direct con
 - [Architecture and diagrams](docs/architecture.md) follow a question from the clipboard to the provider.
 - [Engineering decisions](docs/decisions.md) explain the trade-offs behind retrieval, session reuse and the current limits.
 - [Evaluation guide](docs/evaluation.md) shows how to check a match without calling a model.
+- [Next steps](NEXT_STEPS.md) outlines the proposed move to adaptive context retrieval and how to evaluate it.
 - [Contributing](CONTRIBUTING.md) covers the package layout, local checks and how to extend it.
