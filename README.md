@@ -64,7 +64,7 @@ In the screenshot, “What would break if we left it out?” only makes sense if
 | --- | --- |
 | Project | Branch, revision, language counts and a small directory map |
 | Conversation | Visible messages around the selected reply, with later updates kept separate |
-| Implementation | Up to two ranked excerpts from tracked files on disk |
+| Implementation | Ranked source lines from tracked files, including both sides of recognizable HTTP calls |
 | Side chat | A reusable Claude session or bounded history for Codex |
 
 A workspace match depends on saved local transcripts. SideNote has no direct connection to Zed’s active tab or unsaved buffers. Ambiguous matches require a choice. If no saved reply matches, you can still ask about the selection.

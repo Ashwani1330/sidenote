@@ -52,6 +52,16 @@ flowchart TD
 
 Source lookup is optional. A draft can contain only the selection and question. The observer reads local files on demand. It does not make inference requests while you work.
 
+## When a request field crosses files
+
+Suppose the selected sentence is “Sends `draftOnly: true` to `/publish`.” The question “Why?” needs both the caller and the code that decides whether to publish. [The HTTP lookup](../src/sidenote/context/http.py) runs locally over the same filtered source candidates as ordinary search.
+
+1. Find the field inside a nearby JS or TS client call. Keep the opening call and URL even when the body is long.
+2. Look for a URL literal or a simple constant or getter. A unique matching method and path can lead to a named handler. Duplicate routes stay unresolved.
+3. Look for field forwarding and conditional checks. Numbered lines separated by an ellipsis come from different parts of a file.
+
+This is a heuristic. Wrapper clients, computed URLs and aliased fields may need manual inspection. A source default can differ from the deployed target. SideNote never calls the endpoint or reads an environment file to resolve it.
+
 ## What the observer observes
 
 [transcripts.py](../src/sidenote/context/transcripts.py) reads visible text from Claude and Codex JSONL records. A file cursor records the last complete line. When a writer appends half a JSON record, SideNote waits for the terminating newline. A changed inode or a detected truncation invalidates prior state.

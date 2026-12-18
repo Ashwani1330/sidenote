@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sidenote.common import clip, usable_file
 
+from . import http
+
 SUFFIXES = {
     ".ts",
     ".tsx",
@@ -159,6 +161,14 @@ class Repository:
             return []
         candidates = sorted(((weight(p), p) for p in self.paths), key=lambda k: -k[0])
         ranked = []
+        sources = {}
+        requests = []
+        field_names = sorted(strong)[:10] if http.REQUEST.search(direct) else []
+        field = (
+            re.compile(r"\b(" + "|".join(map(re.escape, field_names)) + r")\s*:")
+            if field_names
+            else None
+        )
         pattern = (
             re.compile(r"\b(?:" + "|".join(map(re.escape, symbols)) + r")\b") if symbols else None
         )
@@ -168,6 +178,8 @@ class Repository:
             lines = self.read(name)
             if not lines:
                 continue
+            if field and name.endswith(http.JS) and not http.TEST.search(name):
+                sources[name] = lines
             best = (file_score, 0)
             # Reward prose overlap in nearby lines, especially comments explaining intent.
             # A literal declaration beats an import, call site or incidental mention.
@@ -182,6 +194,15 @@ class Repository:
                     score += 22 if decl[1] in strong else 6
                 if file_score:
                     score += 6 * len(set().union(*nearby[max(0, i - 2) : i + 4])) + len(nearby[i])
+                if (
+                    found
+                    and name in sources
+                    and (key := field.search(line))
+                    and not line.strip().startswith("//")
+                ):
+                    request = http.request_at(lines, i)
+                    if request:
+                        requests.append((score, name, i, key[1], request))
                 if score > best[0]:
                     best = score, i
             score, i = best
@@ -197,6 +218,11 @@ class Repository:
                     f"{j + 1} {clip(lines[j], 155)}" for j in range(start, min(len(lines), i + 13))
                 )
                 ranked.append((score, name, clip(snippet, 1150)))
+        if requests:
+            requests.sort(key=lambda hit: -hit[0])
+            best = requests[0]
+            if len(requests) == 1 or best[0] > requests[1][0]:
+                return http.request_evidence(sources, *best[1:])
         ranked.sort(key=lambda k: (-k[0], k[1]))
         return [
             {"path": name, "lines": lines}

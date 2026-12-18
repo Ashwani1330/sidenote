@@ -100,7 +100,9 @@ class Window:
         tools = row(composer, "actions")
         self.inspect = button(tools, "Inspect context", self.review)
         self.code = Gtk.CheckButton(label="Source code", active=True)
-        self.code.set_tooltip_text("Include up to two excerpts from matching tracked files")
+        self.code.set_tooltip_text(
+            "Include up to 2,300 source characters from tracked files. Inspect context before sending."
+        )
         tools.append(self.code)
         self.copy = button(tools, "Copy Markdown", self.copy_answer, icon="edit-copy")
         tools.append(Gtk.Box(hexpand=True))
