@@ -1,32 +1,31 @@
 # What leaves your machine?
 
-[Overview](../README.md) · [Setup](usage.md) · [Architecture](architecture.md)
+[SideNote](../README.md) / Privacy · [Setup](usage.md)
 
-**A question can send copied text, conversation excerpts and code to the selected provider.** Use accounts and workspaces you are authorized to use together. Your provider’s pricing, retention rules and organization policies apply.
+**Preparing a draft is local.** Sending can share the selection, question, workspace metadata, matched messages and recent side history with the provider you chose. Messages can contain credentials. Your provider’s usage and retention policies apply.
 
-## Choose the boundary
+| Source mode | Additional access | Provider |
+| --- | --- | --- |
+| **Excerpts** · default | Reviewed snippets from tracked files. Up to 2,300 source characters, plus up to 2,300 with **Trace outcome**. | Claude or Codex |
+| **No source** | No file lookup. Conversation context stays attached. | Claude or Codex |
+| **Workspace agent** · experimental | Claude can search the folder and send file contents, including untracked files, without a per-file preview. | Claude only |
 
-| Mode | Access after you send |
-| --- | --- |
-| No source | Selection, question, relevant side history, workspace metadata and any matched conversation. Messages can contain private code. |
-| Excerpts | The above plus reviewed snippets from tracked files. Up to 2,300 source characters, with up to 2,300 more if you enable **Trace outcome**. |
-| Workspace agent | The initial handoff skips snippets. Claude Code runs in the chosen project and may send additional file contents, including untracked files, without individual approval. |
+> [!WARNING]
+> Use **Allow & ask** only for trusted projects. Read access can expose secrets. Choose **… → Detach** to clear side histories and ask about just the passage.
 
-For **just the passage**, use **… → Detach**. This clears local side histories and removes the workspace. A detached question can send immediately.
+## What SideNote reads
 
-## Before you ask
+- **Clipboard** on launch or paste. Use `--blank` to start empty.
+- **Saved conversations** under `~/.claude/projects` and `~/.codex/sessions`, respecting `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Only matching project messages supply context. Reasoning and tool records are excluded.
+- **Git and source** for project metadata and excerpts. Path and credential filters can miss sensitive content.
 
-- Clipboard access occurs on invocation or a clipboard action. Use `--blank` to start without it.
-- The observer checks recent project logs in `~/.claude/projects` and rollout headers in `~/.codex/sessions`, respecting `CLAUDE_CONFIG_DIR` and `CODEX_HOME`. Only matching workspace messages supply context. Tool and reasoning records are excluded.
-- Git supplies branch, revision and tracked paths. Excerpts filter paths, symlinks, binary files and common credential patterns. These checks can miss secrets.
-- Preparing a draft makes no model request. Review new or changed workspace context. Unchanged follow-ups can send on Enter.
+<details>
+<summary>CLI permissions and session lifetime</summary>
 
-## After you approve
+Excerpts and No source launch in a temporary directory. Claude tools are disabled. [Codex](../src/sidenote/providers/codex.py) uses ephemeral read-only execution with shell, apps, plugins, hooks and web search disabled.
 
-Excerpts and No source launch in a temporary directory. Claude starts with tools disabled. Codex uses ephemeral read-only execution with shell, apps, plugins, hooks and web search disabled.
+[Workspace agent](../src/sidenote/providers/claude.py) requests safe and [restricted mode](https://code.claude.com/docs/en/cli-reference), Read, Glob and Grep, disabled MCP and [read exclusions](https://code.claude.com/docs/en/permissions). CLI controls cannot guarantee OS-level isolation.
 
-Workspace agent requests [restricted mode](https://code.claude.com/docs/en/cli-reference), safe mode, the Read, Glob and Grep tools, and automatic denial of permission prompts. It disables MCP and requests [read exclusions](https://code.claude.com/docs/en/permissions) for common private paths. **CLI restrictions are not an OS sandbox.** They cannot guarantee that secrets stay local. Use Excerpts for per-snippet control.
+Approval covers follow-ups. Changing provider or source mode closes the process. The next workspace session needs approval. Reset clears the active history. Detaching, changing projects or quitting clears all local side histories. Hidden idle windows exit after 30 minutes. Original logs, clipboard history and provider records may remain.
 
-Access continues for follow-ups. Switching source mode or provider closes the process. The next workspace session requires approval. Earlier answers remain in their separate histories until reset, eviction, detachment, project change or quit.
-
-**Esc** hides the window. A hidden idle instance exits after 30 minutes. Quitting leaves provider records, original agent logs and clipboard history intact.
+</details>

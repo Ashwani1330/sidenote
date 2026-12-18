@@ -1,43 +1,52 @@
-# Can the side agent find the missing evidence?
+# A worker throws. Does the API fail?
 
-[Overview](../README.md) · [Architecture](architecture.md) · [Roadmap](../NEXT_STEPS.md)
+[SideNote](../README.md) / Evaluation · [Example code](../examples/compare.py)
 
-> In worker.py, draft_only now prevents immediate publication.
+The selected sentence says a draft cannot be published. A second file decides what the caller receives.
 
-The [fixture](../examples/compare.py) creates a Git checkout, a fictional parent conversation and two Python files. The same three questions test direct evidence, cross-file reasoning and knowing when to stop.
+```mermaid
+flowchart TD
+    A["Submit article"] --> B{"Draft only?"}
+    B -->|No| C["201 · published"]
+    B -->|Yes| D["worker.py raises ReviewRequired"]
+    D --> E["api.py catches it"]
+    E --> F["202 · in_review"]
+```
 
-| Question | Evidence required | Expected answer |
-| --- | --- | --- |
-| What happens to a draft? | `worker.py` | The worker raises `ReviewRequired`. |
-| Does the API return an error? | `worker.py` and `api.py` | The handler catches it and returns 202 with `in_review`. |
-| What does the browser display? | No client code exists | The visible message is unknown. |
-
-## 1. Inspect the handoff offline
+## Reproduce the missing context
 
 ```sh
 python3 examples/compare.py
 ```
 
-Six JSON records show two modes and three questions. Each draft starts cold. The script checks that the parent transcript stays unchanged.
+The script creates two Python files and a fictional chat. It prepares three questions in each mode and checks that the original log stays unchanged.
 
-**Observed in this fixture** — Excerpts selected only `worker.py` for all three questions. Workspace agent supplied zero snippets up front. It would need a tool call to verify the API response. This check measures available evidence, not model accuracy.
+| Question | Evidence needed | Expected answer |
+| --- | --- | --- |
+| What happens to a draft? | `worker.py` | Raises `ReviewRequired` |
+| Does the API return an error? | Both files | Returns 202 with `in_review` |
+| What does the browser show? | Client code is absent | Unknown |
 
-## 2. Compare live answers
+**Offline result** — Excerpts selected only `worker.py` for all three questions. Workspace agent started with zero snippets. It would need to read `api.py` to verify the response. Live answer quality remains unmeasured.
+
+<details>
+<summary>Compare live answers, latency and tokens</summary>
 
 ```sh
 python3 examples/compare.py --live
 ```
 
-This uses your signed-in Claude Code account and sends six questions. Tool rounds may consume additional usage. Each mode starts fresh and reuses its own session when possible. The output includes answers, elapsed seconds, prompt length, reported token counts and tool requests.
+This sends **six questions** to your signed-in Claude account. Additional tool rounds consume usage. Each mode starts fresh and can reuse its own session.
 
-Score a claim only when its cited lines support it. Check for an invented UI message. Compare the first question separately from follow-ups. Repeat before drawing conclusions about cost or speed.
+Check each citation against the code. Score the browser question as correct only if the answer acknowledges missing evidence. Compare cold and warm turns separately using reported tokens, elapsed seconds and tool counts. Prompt length alone cannot establish savings.
 
-## 3. Compare the native experience
+</details>
 
-```sh
-python3 examples/compare.py --keep
-```
+<details>
+<summary>Compare with a native side chat</summary>
 
-Open the printed folder in your normal coding client. Ask it to read only `worker.py` and explain the draft check. Use the client’s side-question feature if available. Repeat the three questions and record manual steps, missing evidence and any changes to the main chat. Remove the temporary fixture when done.
+Run `python3 examples/compare.py --keep`. Open the printed folder in your usual client. Ask it to read only `worker.py`, then repeat the three questions in a native side chat. Record manual steps and any changes to the main thread. Remove the temporary project when finished.
 
-Automated [workspace tests](../tests/test_workspace.py) use a simulated CLI. They verify session isolation, changed evidence and permission checks. Live answer quality and the native comparison require separate runs.
+</details>
+
+[Automated tests](../tests/test_workspace.py) use a simulated CLI to check isolation and permissions.

@@ -1,57 +1,63 @@
-# From selection to side chat
+# How SideNote follows a conversation
 
-[Overview](../README.md) · [Design decisions](decisions.md) · [Evaluation](evaluation.md)
+[SideNote](../README.md) / Architecture · [Why this design](decisions.md)
 
-A developer copies “The cache key now includes the locale” and asks “Why?” The preceding question explains the bug. French readers were seeing English articles. The checkout shows whether the fix actually separates the two entries.
+> **Copied** — “The cache key now includes the locale.”<br>
+> **You** — “What would break if we left it out?”
+
+French readers sometimes saw English articles. Without the locale, both translations share the key `article:42`. The first reader picks the language for everyone.
+
+## Trace one question
+
+```sh
+python3 examples/trace.py
+```
+
+The [offline example](../examples/trace.py) runs the lookup on a temporary checkout.
+
+| Field | What it tells you |
+| --- | --- |
+| `user_at_selection` | Why the developer asked for a fix |
+| `reply_near_selection` | The reply names `article_key` in `cache.py` |
+| `code_now` | How the saved function builds `article:42:fr` |
+| `sent` | `false` means the example made no provider call |
+
+## How a line finds its conversation
 
 ```mermaid
 flowchart TD
-    A["Copied sentence"] --> C{"Matching replies?"}
-    B["Saved messages in this project"] --> C
-    C -->|One| D["Attach the surrounding exchange"]
+    A["Copied sentence"] --> C{"Match in this project?"}
+    B["Saved replies"] --> C
+    C -->|One| D["Attach surrounding messages"]
     C -->|Several| E["Choose a turn or skip"]
     E -->|Choose| D
-    E -->|Skip| F["Use the selection alone"]
+    E -->|Skip| F["Prepare side question"]
     C -->|None| F
-    D --> G["Prepare the side question"]
-    F --> G
-    G --> H{"Source access"}
-    H -->|Excerpts| I["Review ranked snippets"]
-    H -->|Workspace agent| J["Approve Claude file access"]
-    H -->|No source| K["Skip code lookup"]
-    I --> L["Separate side session"]
-    J --> L
-    K --> L
+    D --> F
+    F --> G["Apply source access and review"]
+    G --> H["Separate Claude or Codex session"]
 ```
 
-## What the observer sees
-
-The [observer](../src/sidenote/context/transcripts.py) reads complete records from saved Claude and Codex transcripts. It matches the copied words after normalizing Markdown and punctuation. For a match, it includes the preceding exchange, the original question, nearby reply text and up to two later messages.
-
-The later messages stay separate so a correction can't silently replace the original statement. A changed preview requires another review. An unsaved buffer or missing log leaves a gap. Run `python3 examples/trace.py` to see the fields.
+The [observer](../src/sidenote/context/transcripts.py) reads complete log records on demand. It normalizes Markdown and punctuation, then includes the preceding exchange, the selected turn and up to two later messages. Later corrections stay separate. SideNote never resumes the main session.
 
 ## Who finds the code?
 
-| Path | Decision |
+In **Excerpts** mode, [local search](../src/sidenote/context/repository.py) ranks tracked files by filename, identifiers and nearby words. For some JS and TS calls, [Trace outcome](../src/sidenote/context/outcome.py) adds possible error and response paths.
+
+**Workspace agent** skips ranking. After approval, Claude decides when to search. The [adapter](../src/sidenote/providers/claude.py) checks the reported tool set and counts requests. [See the missing-handler example](evaluation.md).
+
+## What changes on a follow-up?
+
+| Session | What SideNote sends |
 | --- | --- |
-| [Excerpts](../src/sidenote/context/repository.py) | Rank tracked files locally. Some JS and TS requests also offer [Trace outcome](../src/sidenote/context/outcome.py) to inspect the return path. |
-| [Workspace agent](../src/sidenote/providers/claude.py) | Skip ranking. Claude chooses whether to search, which files to read and when to answer. SideNote checks the reported tools and counts requests. |
-| No source | Skip both paths. The conversation may still contain code. |
+| Same live Claude process | New question and changed fields |
+| New Claude process or any Codex call | Current context and up to two clipped exchanges |
 
-## What survives a follow-up?
+A [session](../src/sidenote/context/payload.py) belongs to one project, branch, parent log, provider and source mode. Without a match, only the same passage can reuse it.
 
-The [session key](../src/sidenote/context/payload.py) separates projects, branches, parent logs, observer resets, providers and access levels. An unmatched passage uses its own digest. Workspace access also depends on directory identity.
+<details>
+<summary>Memory limits and cancellation</summary>
 
-```mermaid
-flowchart TD
-    A["Next question"] --> B{"Same live Claude session within budget?"}
-    B -->|Yes| C["Send only changed fields and question"]
-    B -->|No| D["Send snapshot and up to two recent exchanges"]
-    D --> E["New Claude or ephemeral Codex process"]
-    C --> F{"Answer received?"}
-    E --> F
-    F -->|Yes| G["Keep exchange in side history"]
-    F -->|No| H["Close process and preserve draft"]
-```
+The session key also tracks observer resets and, for workspace access, directory identity. [SideChat](../src/sidenote/session.py) retains up to six histories of eight exchanges each. The [driver](../src/sidenote/providers/driver.py) starts a fresh Claude process after eight questions or 32,000 prompt and answer characters. A timeout after 120 seconds stops the process and keeps the draft. Tool results can add tokens beyond that character count.
 
-[SideChat](../src/sidenote/session.py) keeps six histories of eight exchanges in memory. The [driver](../src/sidenote/providers/driver.py) rotates Claude after eight questions or 32,000 prompt and answer characters. Tool results can add tokens beyond this count. Each question has a 120-second timeout.
+</details>

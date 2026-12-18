@@ -1,14 +1,16 @@
-# Next decisions
+# Roadmap
 
-[Overview](README.md) · [Run the comparison](docs/evaluation.md)
+[SideNote](README.md) / Roadmap · [Run the comparison](docs/evaluation.md)
 
-**Current experiment** — A separate Claude session can search a trusted workspace. Excerpts remain the default. The existing JS and TS helpers are frozen while we compare both approaches.
+**Shipped in the preview** — Saved-turn matching, reviewed excerpts, independent side sessions and opt-in Claude workspace search.
 
-| Question | Evidence to collect | Decision |
+## What would change the design?
+
+| Question | Next check | Decision |
 | --- | --- | --- |
-| Does workspace access help? | Correct citations, unsupported claims, latency and reported tokens for the same questions | Keep it opt-in until cross-file answers improve consistently. |
-| Is SideNote easier than native side chats? | Time and manual steps from copying a sentence to a verified answer | Focus on the handoff if native tools already handle the search. |
-| Does the observer follow the right turn? | Repeated passages, delayed saves, corrections and simultaneous threads | Prefer stable turn IDs if the editor exposes them. |
-| Can Codex offer comparable access? | Verify read scope, command restrictions and isolation on a disposable project | Enable workspace access only after testing these controls. |
+| Does search improve answers? | Score citations, latency and tokens in two languages. | Keep it opt-in until results justify wider access. |
+| Does SideNote save effort? | Count steps for the same question in a native side chat. | Prioritize the steps users still repeat. |
+| Does matching find the right turn? | Test repeated passages, delayed saves and concurrent threads. | Prefer stable editor turn IDs when available. |
+| Can Codex search safely? | Verify read scope, command restrictions and isolation. | Keep Codex on reviewed or no-source access until verified. |
 
-Before adding retrieval rules, repeat the experiment in a second language. Publish synthetic fixtures and measured results. Keep personal chat logs and employer code private.
+The existing JS and TS lookup rules stay frozen during this comparison. Publish results with fictional examples only.

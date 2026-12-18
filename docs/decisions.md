@@ -1,27 +1,20 @@
-# Why these boundaries exist
+# Why build a separate chat?
 
-[Overview](../README.md) · [Architecture](architecture.md) · [Test the trade-offs](evaluation.md)
+[SideNote](../README.md) / Design decisions · [Architecture](architecture.md)
 
-## Keep the main thread untouched
+[Claude Code’s `/btw`](https://code.claude.com/docs/en/interactive-mode#side-questions-with-btw) and [Codex’s `/side`](https://developers.openai.com/codex/cli/slash-commands/) already cover quick questions in their clients. SideNote is for the moment you copy a line in **Zed** and want another session, possibly with a different provider, to explain it.
 
-[Claude Code’s terminal side questions](https://code.claude.com/docs/en/interactive-mode#side-questions-with-btw) work well when the answer is already in context. [Codex side chats](https://developers.openai.com/codex/cli/slash-commands/) are another option. Try them first if you work inside those clients.
+## Four choices and their costs
 
-SideNote targets a narrower workflow. You select text in Zed, choose the answering provider independently and ask follow-ups while the original task continues. A separate process keeps the exchange out of the main session. It needs an explicit handoff because it starts without the parent’s history.
+| Choice | Why | Cost |
+| --- | --- | --- |
+| [Read saved turns](../src/sidenote/context/transcripts.py) | No background model calls or editor proxy | Unsaved replies can be missing. Repeated text needs a choice. |
+| [Keep a separate session](../src/sidenote/session.py) | A follow-up never steers the main agent | The side agent only knows the context it receives. |
+| [Review excerpts first](../src/sidenote/context/repository.py) | You see which snippets will leave the machine | Ranking can miss the file that handles an error. |
+| [Offer Claude search](../src/sidenote/providers/claude.py) | Claude can follow references across files | Each read may share more code and consume more tokens. |
 
-## Read on demand
+## Why keep both search paths?
 
-[Zed external agents](https://zed.dev/docs/ai/external-agents) manage their own sessions. Saved transcripts let SideNote work without sitting between Zed and the agent. The cost is incomplete visibility into unsaved turns and dependence on changing log formats.
+A worker throws. Does the caller get an error? The answer lives in the handler. The [experiment](evaluation.md) shows exactly where a short excerpt stops helping.
 
-**Revisit if** a supported integration can supply a stable session ID, turn and selected text. A direct reference would be more reliable than matching words.
-
-## Let the agent investigate
-
-A worker can throw while the API returns success. Following that path with language-specific rules gets brittle when a project changes frameworks. The [Hermes side-thread example](https://hermesagent.com/docs/developer-guide/plugin-llm-access) illustrates how to give a separate investigation a small set of tools.
-
-SideNote delegates search to Claude Code in trusted projects. Excerpts keep their place because a developer can inspect the exact snippets first. Codex stays in reviewed mode until its access limits are tested independently.
-
-**Revisit if** the [comparison](evaluation.md) shows that the extra access rarely improves evidence or costs too much.
-
-## Measure warm sessions honestly
-
-Reusing a Claude process makes short follow-ups possible. A smaller message tells us how much SideNote sent. Provider-reported usage tells us how many tokens were processed or cached. Measure both before claiming savings.
+The [Hermes side-thread pattern](https://hermesagent.com/docs/developer-guide/plugin-llm-access) informed the limited tool set. SideNote uses the installed Claude CLI for the investigation. Its results stay in the side chat.
