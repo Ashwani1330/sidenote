@@ -1,51 +1,36 @@
-# Working on SideNote
+# Contributing
 
-Start with the [architecture walkthrough](docs/architecture.md) and [engineering decisions](docs/decisions.md). The included examples and tests use fictional workspaces. No credentials are needed.
+Start with a question SideNote answers poorly. Reproduce it with fictional code and a minimal transcript.
 
-## Development setup
+## Local checks
 
-Use Python 3.11 or newer. Install the GTK dependencies from the [setup guide](docs/usage.md) for desktop work. From the repository root, create a virtual environment that can see system PyGObject.
+Install the [desktop dependencies](docs/usage.md), then run from the repository root.
 
 ```sh
 python3 -m venv --system-site-packages .venv
 .venv/bin/python -m pip install -e '.[dev]'
-.venv/bin/sidenote --example
-```
-
-The launcher `./run` uses the checkout directly. The package also installs the `sidenote` command. Keeping imports under `src/` lets tests exercise the installed wheel without accidentally importing a package from the top-level directory.
-
-## Run checks
-
-```sh
 .venv/bin/ruff format --check src tests examples
 .venv/bin/ruff check src tests examples
 .venv/bin/python -m unittest discover -v
 python3 examples/trace.py
+python3 examples/compare.py
 ```
 
-With system packages already installed, use `env PYTHONPATH=src python3 -m unittest discover -v` to test without an editable install. The GTK buffer test requires PyGObject. The window test additionally needs a display. On a headless machine with Xvfb, run `env GDK_BACKEND=x11 xvfb-run -a .venv/bin/python -m unittest tests.test_window -v`.
+The window test needs a display. On headless Linux use `env GDK_BACKEND=x11 xvfb-run -a .venv/bin/python -m unittest tests.test_window -v`. Build a wheel with `.venv/bin/python -m pip wheel --no-deps . -w dist`.
 
-To build a wheel locally, run `.venv/bin/python -m pip wheel --no-deps . -w dist`. Build and test commands never publish it.
+## Where to start
 
-## Refresh the README screenshot
-
-Quit any existing SideNote window before starting the preview. Run `./run --example` with Pygments installed and capture the application window only. Save the PNG as [docs/assets/sidenote.png](docs/assets/sidenote.png). Check that the whole example fits and the **Offline example** label is visible. Keep workspaces, clipboard text and real account data out of the image.
-
-## Where to make a change
-
-| Goal | Code | Regression check |
+| Change | Code | Regression test |
 | --- | --- | --- |
-| Support a different transcript format | [context/transcripts.py](src/sidenote/context/transcripts.py) | [test_context.py](tests/test_context.py) |
-| Improve which lines reach the model | [context/repository.py](src/sidenote/context/repository.py) | [Evaluation guide](docs/evaluation.md) |
-| Change session scope or replay | [session.py](src/sidenote/session.py) and [payload.py](src/sidenote/context/payload.py) | [test_session.py](tests/test_session.py) |
-| Add an answering backend | [providers](src/sidenote/providers) and [CLI](src/sidenote/cli.py) | Add a fake executable to [support.py](tests/support.py) |
-| Change the layout, formatting or shortcuts | [layout.py](src/sidenote/desktop/layout.py), [theme.css](src/sidenote/desktop/theme.css), [window.py](src/sidenote/desktop/window.py) and [markdown.py](src/sidenote/desktop/markdown.py) | [test_markdown.py](tests/test_markdown.py) and [test_window.py](tests/test_window.py) |
-| Change shortcuts or installation | [niri.py](src/sidenote/desktop/niri.py) | [test_niri.py](tests/test_niri.py) |
+| Transcript matching and source selection | [context](src/sidenote/context) | [Context](tests/test_context.py) · [HTTP](tests/test_http.py) |
+| Reuse and access scope | [session.py](src/sidenote/session.py) | [Session](tests/test_session.py) |
+| Provider permissions and transport | [providers](src/sidenote/providers) | [Workspace](tests/test_workspace.py) |
+| Window and rendering | [desktop](src/sidenote/desktop) | [GTK](tests/test_window.py) · [Markdown](tests/test_markdown.py) |
+| Local installation | [niri.py](src/sidenote/desktop/niri.py) | [Launcher](tests/test_niri.py) |
 
-## Review checklist
+## Before submitting
 
-- Explain which question or failure the change addresses. Add a synthetic regression case.
-- Keep parent sessions read-only. Check duplicate passages, two workspaces, and stale source content when changing retrieval.
-- Keep model calls behind explicit user interaction. Avoid automatic requests during indexing, startup, tests and previews.
-- Document changes to what leaves the machine, provider flags, and memory lifetime in [privacy.md](docs/privacy.md).
-- Use a temporary home directory for installation tests. Keep personal transcripts, screenshots, credentials and identifying paths out of commits.
+- Keep parent sessions read-only. Test duplicate selections, project changes and stale previews.
+- Keep automated checks offline. Use [simulated providers](tests/support.py) and temporary homes.
+- Document changes to transmitted data or permissions in [privacy.md](docs/privacy.md).
+- For a screenshot, capture only the GTK window running `./run --example` with Pygments. Keep the **Offline example** label visible and exclude private material.
