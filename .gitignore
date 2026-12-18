@@ -1,0 +1,24 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+.venv-*/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+.idea/
+.vscode/
+.zed/
+.DS_Store
+# Local environments, transcripts and diagnostic output
+.env
+.env.*
+*.jsonl
+*.log
+*.sqlite*
+*.pem
+*.key

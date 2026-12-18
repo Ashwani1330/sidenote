@@ -1,0 +1,54 @@
+name: Checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.11", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Build and install the wheel
+        run: |
+          python -m pip wheel --no-deps . -w dist
+          python -m pip install dist/*.whl ruff==0.17.6
+      - name: Lint and test
+        run: |
+          ruff format --check src tests examples
+          ruff check src tests examples
+          python -m unittest discover -v
+          python examples/trace.py
+          sidenote --help
+
+  gtk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install GTK and a virtual display
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-venv python3-gi gir1.2-gtk-4.0 xvfb xauth dbus-x11
+          /usr/bin/python3 -m venv --system-site-packages .venv
+          .venv/bin/python -m pip install .
+      - name: Exercise the desktop using simulated providers
+        env:
+          GDK_BACKEND: x11
+          GSK_RENDERER: cairo
+          GTK_A11Y: none
+        run: dbus-run-session -- xvfb-run -a .venv/bin/python -m unittest tests.test_markdown tests.test_window -v

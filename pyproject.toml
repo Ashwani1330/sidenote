@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sidenote-desktop"
+version = "0.3.0.dev0"
+description = "A side conversation for passages from coding agents on Linux"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = ["markdown-it-py>=3,<5"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+sidenote = "sidenote.cli:main"
+
+[project.optional-dependencies]
+dev = ["ruff>=0.16,<0.18"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+"sidenote.desktop" = ["*.css"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]

@@ -1,0 +1,16 @@
+window.sidenote, .page { background: #1b1b1d; color: #e4e4e7; }
+.page { padding: 13px 16px; }
+.brand { font-size: 17px; font-weight: 700; }
+.small { color: #afb0b7; font-size: 12px; }
+.tag { color: #acbfe8; font-weight: 650; font-size: 12px; }
+button, dropdown button { background: #27282c; color: #e5e5eb; border: 1px solid #35363b;
+                           border-radius: 5px; box-shadow: none; padding: 5px 10px; }
+button:hover { background: #34363d; }
+button.ask { background: #a9bef4; color: #18243e; font-weight: 700; }
+button.ask:hover { background: #c0d1f8; }
+button:disabled { opacity: 0.55; }
+.box { border-radius: 6px; border: 1px solid #36373b; background: #222326; }
+.box:focus-within { border-color: #8198cb; }
+textview, textview text { color: #e4e4e7; background: transparent; font-size: 14px; }
+textview text selection { background: #3b5078; color: white; }
+.chat { background: #1b1b1d; border: 1px solid #2e3035; }
