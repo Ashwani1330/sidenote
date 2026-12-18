@@ -12,6 +12,7 @@ from ..common import clip, encode
 from ..providers.driver import executable
 from .clipboard import read_clipboard
 from .demo import DEMO, EXAMPLE, QUESTION
+from .layout import button, editor, label, menu, row
 from .markdown import render, tags, theme
 
 HOME = Path.home()
@@ -30,92 +31,92 @@ class Window:
         self.app = app
         self.state = state
         self.win = Gtk.ApplicationWindow(application=self.app, title="SideNote")
-        self.win.set_default_size(605, 730)
+        self.win.set_default_size(640, 790)
         self.win.add_css_class("sidenote")
         style = Gtk.CssProvider()
         style.load_from_string(theme())
         Gtk.StyleContext.add_provider_for_display(self.win.get_display(), style, 800)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.add_css_class("page")
         self.win.set_child(body)
 
-        def row():
-            bar = Gtk.Box(spacing=7)
-            body.append(bar)
-            return bar
-
-        def label(bar, text, css="small", expand=True):
-            item = Gtk.Label(label=text, xalign=0, hexpand=expand)
-            item.add_css_class(css)
-            item.set_wrap(True)
-            item.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            bar.append(item)
-            return item
-
-        def button(bar, text, action):
-            b = Gtk.Button(label=text)
-            b.connect("clicked", lambda *_: action())
-            bar.append(b)
-            return b
-
-        def area(height, edit=True):
-            scroll = Gtk.ScrolledWindow(min_content_height=height, vexpand=not edit)
-            scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-            scroll.add_css_class("box")
-            view = Gtk.TextView(
-                wrap_mode=Gtk.WrapMode.WORD_CHAR,
-                editable=edit,
-                left_margin=12,
-                right_margin=12,
-                top_margin=10,
-                bottom_margin=10,
-                pixels_below_lines=3,
-                accepts_tab=False,
-                cursor_visible=edit,
-            )
-            if not edit:
-                scroll.add_css_class("chat")
-            scroll.set_child(view)
-            body.append(scroll)
-            return view
-
-        header = row()
+        # Keep the workspace visible even when the conversation scrolls.
+        title = Gtk.WindowHandle()
+        self.win.set_titlebar(title)
+        header = Gtk.Box(spacing=4)
+        header.add_css_class("header-strip")
+        title.set_child(header)
+        mark = Gtk.Image.new_from_icon_name("sidebar-show-right-symbolic")
+        mark.add_css_class("mark")
+        header.append(mark)
         label(header, "SideNote", "brand")
-        self.backend = Gtk.DropDown.new_from_strings(["Claude", "Codex"])
-        self.backend.set_selected(0 if executable("claude") else 1)
-        header.append(self.backend)
-        self.reset = button(header, "Reset chat", self.reset_chat)
-        button(header, "Quit", self.finish)
-        bar = row()
-        self.workspace_button = button(bar, "Open folder", self.pick_folder)
-        self.workspace_button.set_tooltip_text(
-            "Choose a project root to enable local transcript and code search"
+        label(header, "/", "separator")
+        self.workspace_button = Gtk.Button()
+        self.workspace_button.set_tooltip_text("Open folder for transcript and source lookup")
+        self.workspace_button.connect("clicked", lambda *_: self.pick_folder())
+        self.project = Gtk.Label(label="Open folder", ellipsize=Pango.EllipsizeMode.END)
+        self.workspace_button.set_child(self.project)
+        header.append(self.workspace_button)
+        header.append(Gtk.Box(hexpand=True))
+        options = menu(header)
+        self.reset = options("Reset chat", self.reset_chat)
+        self.detach = options("Detach", lambda: self.choose(None))
+        options("Quit", self.finish)
+        button(header, "Hide (Esc)", self.hide, icon="window-close")
+
+        context = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        context.add_css_class("context")
+        body.append(context)
+        toolbar = row(context, "selection-tools", 8)
+        label(toolbar, "Selection", "section")
+        self.info = label(toolbar, "", "small", expand=True)
+        self.info.set_xalign(1)
+        self.info.set_wrap(True)
+        self.info.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        self.paste = button(
+            toolbar, "From clipboard", lambda: self.load(read_clipboard()), icon="edit-paste"
         )
-        self.project = label(bar, "Excerpt only")
-        self.code = Gtk.CheckButton(label="Source code", active=True)
-        self.code.set_tooltip_text("Include up to two excerpts from matching tracked files")
-        bar.append(self.code)
-        self.detach = button(bar, "Detach", lambda: self.choose(None))
-        tools = row()
-        label(tools, "Selection", "tag")
-        self.paste = button(tools, "From clipboard", lambda: self.load(read_clipboard()))
-        self.excerpt = area(78)
+        self.paste.set_valign(Gtk.Align.START)
+        self.excerpt = editor(
+            context,
+            "Selection",
+            22,
+            max_height=100,
+            placeholder=Gtk.Label(label="Paste a passage from your agent…"),
+        )
         self.selector = Gtk.DropDown.new_from_strings(["Choose a turn"])
-        body.append(self.selector)
+        context.append(self.selector)
         self.selector.set_visible(False)
-        self.info = label(body, "")
-        self.transcript = area(165, False)
+
+        self.transcript = editor(body, "Conversation", 110)
         self.log = self.transcript.get_buffer()
         tags(self.log)
-        options = row()
-        label(options, "Follow-up", "tag")
-        self.inspect = button(options, "Inspect context", self.review)
-        self.copy = button(options, "Copy Markdown", self.copy_answer)
-        self.entry = area(66)
-        footer = row()
-        self.status = label(footer, "Enter to ask   ·   Shift + Enter for a new line")
-        self.send = button(footer, "Ask  ↵", self.ask)
+
+        composer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        composer.add_css_class("composer")
+        body.append(composer)
+        self.prompt = Gtk.Label(label="Ask about this selection…")
+        self.entry = editor(composer, "Question", 46, max_height=120, placeholder=self.prompt)
+        tools = row(composer, "actions")
+        self.inspect = button(tools, "Inspect context", self.review)
+        self.code = Gtk.CheckButton(label="Source code", active=True)
+        self.code.set_tooltip_text("Include up to two excerpts from matching tracked files")
+        tools.append(self.code)
+        self.copy = button(tools, "Copy Markdown", self.copy_answer, icon="edit-copy")
+        tools.append(Gtk.Box(hexpand=True))
+        self.backend = Gtk.DropDown.new_from_strings(["Claude", "Codex"])
+        self.backend.set_selected(0 if executable("claude") else 1)
+        self.backend.set_tooltip_text("Answering agent")
+        tools.append(self.backend)
+        self.send = button(tools, "→", self.ask)
         self.send.add_css_class("ask")
+        footer = row(body, "statusbar")
+        self.status = label(
+            footer, "Enter to ask   ·   Shift + Enter for a new line", "small", expand=True
+        )
+        self.status.set_wrap(True)
+        self.status.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
+        label(footer, "Esc to hide", "small")
         self.widgets = (
             self.workspace_button,
             self.selector,
@@ -124,9 +125,9 @@ class Window:
             self.detach,
             self.paste,
             self.reset,
-            self.inspect,
         )
         self.busy = self.closed = self.demo = self.updating = self.reviewing = False
+        self.copy.set_visible(False)
         self.draft = self.pending = None
         self.changed_at = time.monotonic()
         self.hidden_at = 0
@@ -157,16 +158,27 @@ class Window:
     def controls(self):
         for w in self.widgets:
             w.set_sensitive(not self.busy)
-        self.code.set_sensitive(not self.busy and bool(self.state.repo))
+        self.code.set_visible(bool(self.state.repo))
         self.detach.set_sensitive(not self.busy and bool(self.state.repo))
         self.reset.set_sensitive(not self.busy and self.draft is not None)
         self.excerpt.set_editable(not self.busy)
         self.entry.set_editable(not self.busy)
+        self.send.remove_css_class("arrow")
         self.send.set_sensitive(self.busy == "ask" or (not self.busy and self.draft is not None))
-        self.send.set_label(
-            "Stop" if self.busy == "ask" else "Send  ↵" if self.reviewing else "Ask  ↵"
-        )
+        if self.busy == "ask":
+            self.send.set_icon_name("media-playback-stop-symbolic")
+            action = "Stop"
+        elif self.reviewing:
+            self.send.set_label("Send")
+            action = "Send reviewed context (Enter)"
+        else:
+            self.send.set_label("→")
+            self.send.add_css_class("arrow")
+            action = "Ask (Enter)"
+        self.send.set_tooltip_text(action)
+        self.send.update_property([Gtk.AccessibleProperty.LABEL], [action])
         self.inspect.set_label("Back to chat" if self.reviewing else "Inspect context")
+        self.inspect.set_sensitive(not self.busy and self.draft is not None)
 
     def history(self):
         return self.state.history.get(self.draft.key, ()) if self.draft else ()
@@ -178,10 +190,13 @@ class Window:
 
     def draw(self):
         self.log.set_text("")
-        self.copy.set_sensitive(bool(self.history()) or self.demo)
+        self.prompt.set_text("Ask a follow-up…" if self.history() else "Ask about this selection…")
+        self.copy.set_visible((bool(self.history()) or self.demo) and not self.reviewing)
         if self.reviewing and self.draft:
             self.log.insert_with_tags_by_name(
-                self.log.get_end_iter(), "CONTEXT FOR " + self.provider().upper() + "\n\n", "reply"
+                self.log.get_end_iter(),
+                "Context for " + self.provider().title() + "\n\n",
+                "heading",
             )
             if self.draft.reuse:
                 self.log.insert(
@@ -192,7 +207,9 @@ class Window:
                 if k == "selection":
                     continue
                 self.log.insert_with_tags_by_name(
-                    self.log.get_end_iter(), k.replace("_", " ").upper() + "\n", "column"
+                    self.log.get_end_iter(),
+                    ("Source excerpts" if k == "code_now" else k.capitalize()) + "\n",
+                    "reply",
                 )
                 if k == "code_now":
                     for block in v:
@@ -205,16 +222,29 @@ class Window:
                 else:
                     for name, text in v.items():
                         self.log.insert_with_tags_by_name(
-                            self.log.get_end_iter(), name.replace("_", " ") + "   ", "strong"
-                        )
-                        self.log.insert(
                             self.log.get_end_iter(),
-                            (text if isinstance(text, str) else encode(text)) + "\n",
+                            (name if name == "HEAD" else name.replace("_", " ").capitalize())
+                            + "   ",
+                            "strong",
                         )
+                        if name == "later_messages":
+                            for message in text:
+                                self.log.insert_with_tags_by_name(
+                                    self.log.get_end_iter(),
+                                    "\n" + message["role"].title() + "   ",
+                                    "you",
+                                )
+                                self.log.insert(self.log.get_end_iter(), message["text"])
+                            self.log.insert(self.log.get_end_iter(), "\n")
+                        else:
+                            self.log.insert(
+                                self.log.get_end_iter(),
+                                (text if isinstance(text, str) else encode(text)) + "\n",
+                            )
                     self.log.insert(self.log.get_end_iter(), "\n")
             if not self.draft.reuse and self.history():
                 self.log.insert_with_tags_by_name(
-                    self.log.get_end_iter(), "RECENT SIDE CHAT\n", "column"
+                    self.log.get_end_iter(), "Recent side chat\n", "reply"
                 )
                 for p, q, a in list(self.history())[-2:]:
                     self.log.insert(
@@ -230,8 +260,10 @@ class Window:
             )
             self.transcript.scroll_to_iter(self.log.get_start_iter(), 0, True, 0, 0)
         elif self.demo and (not self.history()):
+            self.log.insert_with_tags_by_name(self.log.get_end_iter(), "You\n", "you")
+            self.log.insert(self.log.get_end_iter(), QUESTION + "\n\n")
             self.log.insert_with_tags_by_name(
-                self.log.get_end_iter(), "OFFLINE EXAMPLE\n\n", "reply"
+                self.log.get_end_iter(), "SideNote   ·   Offline example\n", "reply"
             )
             render(self.log, DEMO)
         elif self.history():
@@ -240,14 +272,13 @@ class Window:
                 if mark:
                     self.log.delete_mark(mark)
                 mark = self.log.create_mark(None, self.log.get_end_iter(), True)
-                self.log.insert_with_tags_by_name(
-                    self.log.get_end_iter(),
-                    "YOU   ·   " + clip(" ".join(p.split()), 62) + "\n",
-                    "you",
-                )
+                speaker = "You"
+                if p != self.draft.fields["selection"]:
+                    speaker += "   ·   " + clip(" ".join(p.split()), 62)
+                self.log.insert_with_tags_by_name(self.log.get_end_iter(), speaker + "\n", "you")
                 self.log.insert(self.log.get_end_iter(), q + "\n\n")
                 self.log.insert_with_tags_by_name(
-                    self.log.get_end_iter(), self.provider().upper() + "\n", "reply"
+                    self.log.get_end_iter(), self.provider().title() + "\n", "reply"
                 )
                 render(self.log, a)
                 self.log.insert(self.log.get_end_iter(), "\n")
@@ -256,7 +287,12 @@ class Window:
         else:
             render(
                 self.log,
-                "**Ask about this passage**\n\nChoose the project folder to find the original question and relevant source lines. You can inspect them before sending.\n\nPress **Esc** to hide SideNote. Copy another sentence and use the shortcut to return. **Quit** clears this session.",
+                "**Ask about this passage**\n\n"
+                + (
+                    "Use **Inspect context** to see which messages and source lines go with your selection."
+                    if self.state.repo
+                    else "Choose **Open folder** to include matching messages and code from your project."
+                ),
             )
 
     def pick_folder(self):
@@ -279,7 +315,7 @@ class Window:
     def choose(self, root):
         self.demo = False
         self.state.workspace(root)
-        self.project.set_text(root.name if root else "Excerpt only")
+        self.project.set_text(root.name if root else "Open folder")
         self.project.set_tooltip_text(str(root) if root else "No transcript or code lookup")
         self.selector.set_visible(False)
         self.invalidate()
@@ -297,7 +333,7 @@ class Window:
             self.choose(None)
             self.demo = True
         self.excerpt.get_buffer().set_text(text[:LIMIT])
-        self.entry.get_buffer().set_text(QUESTION if example else "")
+        self.entry.get_buffer().set_text("")
         self.selector.set_visible(False)
         self.updating = False
         self.invalidate()
@@ -313,11 +349,7 @@ class Window:
         self.current_stamp = None
         if not keep:
             self.selector.set_visible(False)
-        self.info.set_text(
-            "Checking local context…"
-            if self.state.repo
-            else "Excerpt only   ·   no workspace linked"
-        )
+        self.info.set_text("Checking local context…" if self.state.repo else "Excerpt only")
         self.changed_at = time.monotonic()
         self.controls()
 
@@ -353,15 +385,13 @@ class Window:
                 self.status.set_text("Shorten the question before asking.")
             if self.state.repo and (not text):
                 self.state.repo.refresh()
-                self.project.set_text(
-                    clip(f"{self.state.repo.root.name}  /  {self.state.repo.branch}", 47)
-                )
-                self.info.set_text(
-                    f"Workspace ready   ·   {len(self.state.repo.paths)} tracked source files. Paste a passage."
-                )
+                self.project.set_text(f"{self.state.repo.root.name}  /  {self.state.repo.branch}")
+                self.info.set_text(f"{len(self.state.repo.paths)} tracked files")
             else:
                 self.info.set_text(
-                    "Paste up to 6,000 characters and ask a question of up to 3,000 characters."
+                    "Excerpt only"
+                    if not text
+                    else "Limit of 6,000 characters per selection and 3,000 per question"
                 )
             self.draw()
             return
@@ -389,30 +419,16 @@ class Window:
             if error:
                 self.info.set_text(clip(error, 200))
             elif not self.draft:
-                self.info.set_text("Select a turn above or skip the transcript. No request sent.")
+                self.info.set_text("Choose a turn or skip the transcript")
             else:
                 if self.draft.match:
                     self.current_stamp = self.stamp(self.draft.match.path)
-                    origin = f"Turn {self.draft.match.turn}  ·  watching saved messages"
                 else:
                     self.current_stamp = None
-                    origin = "No transcript match" if self.state.repo else "Excerpt only"
-                    if chosen == "manual":
-                        origin = "Transcript skipped"
-                count = len(self.draft.fields.get("code_now", []))
-                mode = (
-                    "warm Claude"
-                    if self.draft.reuse
-                    else "local history"
-                    if self.history()
-                    else "new chat"
-                )
-                self.info.set_text(
-                    f"{origin}  ·  {count} code excerpt{('s' if count != 1 else '')}  ·  {mode}"
-                )
+                self.show_origin()
                 if self.state.repo:
                     self.project.set_text(
-                        clip(f"{self.state.repo.root.name}  /  {self.state.repo.branch}", 47)
+                        f"{self.state.repo.root.name}  /  {self.state.repo.branch}"
                     )
                 self.reviewing = intent == "review" or (
                     intent == "ask" and self.state.needs_review(self.draft)
@@ -422,7 +438,9 @@ class Window:
                         f"Review before sending  ·  {len(self.draft.payload):,} new characters"
                     )
                 elif intent != "ask":
-                    self.status.set_text("Enter to ask   ·   Esc to hide")
+                    self.status.set_text(
+                        f"Enter to ask {self.provider().title()}   ·   Shift + Enter for a new line"
+                    )
             self.controls()
             self.draw()
             if self.pending:
@@ -434,19 +452,33 @@ class Window:
 
         self.worker(lambda: self.state.prepare(text, q, model, include, chosen), done)
 
+    def show_origin(self):
+        if not self.state.repo:
+            self.info.set_text("Excerpt only")
+            return
+        if self.draft.match:
+            origin = f"Turn {self.draft.match.turn}"
+        else:
+            origin = "Transcript skipped" if self.selection() == "manual" else "No transcript match"
+        count = len(self.draft.fields.get("code_now", []))
+        mode = "warm Claude" if self.draft.reuse else "same chat" if self.history() else "new chat"
+        self.info.set_text(
+            f"{origin}  ·  {count} code excerpt{('s' if count != 1 else '')}  ·  {mode}"
+        )
+
     def review(self):
         if self.reviewing:
             self.reviewing = False
             self.controls()
             self.draw()
-            self.status.set_text("Back to chat")
+            self.status.set_text("Enter to ask   ·   Shift + Enter for a new line")
         elif not self.busy:
             self.refresh("review")
 
     def submit(self):
         self.busy, self.reviewing, self.demo = ("ask", False, False)
         self.controls()
-        self.status.set_text(f"Waiting for {self.provider()}…")
+        self.status.set_text(f"Waiting for {self.provider().title()}…")
 
         def done(answer, error):
             if self.closed:
@@ -470,7 +502,7 @@ class Window:
                     "Claude CLI usage. " + encode(counts) if counts else None
                 )
                 self.status.set_text(brief)
-                self.info.set_text("Same side chat   ·   copy another passage or ask a follow-up")
+                self.show_origin()
             self.entry.grab_focus()
             if self.pending:
                 later = self.pending

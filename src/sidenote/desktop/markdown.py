@@ -48,7 +48,7 @@ def markdown_runs(text):
             if t.info.strip():
                 yield t.info.strip().split()[0][:20].upper() + "\n", ("language",)
             yield t.content.rstrip("\n") + "\n", ("block",)
-            yield "\n", ()
+            yield "\n", ("space",)
         elif kind == "table_open":
             in_table, rows = True, []
         elif kind == "tr_open":
@@ -57,14 +57,7 @@ def markdown_runs(text):
             rows.append(cells)
         elif kind == "table_close":
             in_table = False
-            if rows:
-                # Stack wide rows as readable labelled values in a narrow floating pane.
-                for row in rows[1:]:
-                    for head, cell in zip(rows[0], row, strict=False):
-                        yield "".join(v for v, _ in head).strip() + "   ", ("column",)
-                        yield from cell
-                        yield "\n", ()
-                    yield "\n", ()
+            yield from table_runs(rows)
         elif kind in ("bullet_list_open", "ordered_list_open"):
             lists.append(int(t.attrGet("start") or 1) if kind.startswith("ordered") else 0)
         elif kind == "list_item_open":
@@ -75,7 +68,7 @@ def markdown_runs(text):
         elif kind in ("bullet_list_close", "ordered_list_close"):
             lists.pop()
             if not lists:
-                yield "\n", ()
+                yield "\n", ("space",)
         elif kind == "blockquote_open":
             base.append("quote")
         elif kind == "blockquote_close":
@@ -97,11 +90,84 @@ def markdown_runs(text):
             yield "────────────\n", ("quote",)
 
 
+def table_runs(rows):
+    """Align compact tables in the text buffer. Stack long cells for narrow windows."""
+    if not rows:
+        return
+    widths = [
+        max(sum(len(text) for text, _ in cell) for cell in col) for col in zip(*rows, strict=False)
+    ]
+    compact = (
+        sum(widths) + 4 * (len(widths) - 1) <= 36
+        and all(len(row) == len(widths) for row in rows)
+        and all(
+            text.isascii() and text.isprintable()
+            for row in rows
+            for cell in row
+            for text, _ in cell
+        )
+    )
+    if compact:
+        for i, row in enumerate(rows):
+            base = ("table-head",) if i == 0 else ("table-cell",)
+            for j, cell in enumerate(row):
+                for text, styles in cell:
+                    yield text, base + styles
+                if j < len(row) - 1:
+                    yield " " * (widths[j] + 4 - sum(len(t) for t, _ in cell)), base
+            yield "\n", base
+        yield "\n", ("space",)
+    else:
+        for row in rows[1:]:
+            for head, cell in zip(rows[0], row, strict=False):
+                yield "".join(v for v, _ in head).strip() + "   ", ("column",)
+                yield from cell
+                yield "\n", ()
+            yield "\n", ("space",)
+
+
+def highlighted(code, language):
+    """Optionally color small fenced examples. The source text stays verbatim."""
+    if language and len(code) <= 8000:
+        try:
+            from pygments.lexers import get_all_lexers, get_lexer_by_name
+            from pygments.token import Comment, Keyword, Name, Number, String
+
+            # A model-supplied language name should never select an installed plugin.
+            if not any(language in aliases for _, aliases, _, _ in get_all_lexers(plugins=False)):
+                return [(code, ("block",))]
+            lexer = get_lexer_by_name(language, stripnl=False, ensurenl=False)
+            palette = (
+                (Keyword, "keyword"),
+                (Name.Function, "function"),
+                (String, "string"),
+                (Comment, "comment"),
+                (Number, "number"),
+            )
+            pieces = [
+                (
+                    value,
+                    ("block",) + next(((tag,) for family, tag in palette if kind in family), ()),
+                )
+                for _, kind, value in lexer.get_tokens_unprocessed(code)
+                if value
+            ]
+            if "".join(text for text, _ in pieces) == code:
+                return pieces
+        except (ImportError, ValueError, TypeError, RecursionError):
+            pass
+    return [(code, ("block",))]
+
+
 def tags(log):
     from gi.repository import Pango
 
-    log.create_tag("you", foreground="#adb9d7", weight=Pango.Weight.BOLD, scale=0.86)
-    log.create_tag("reply", foreground="#a0bfff", weight=Pango.Weight.BOLD, scale=0.86)
+    log.create_tag(
+        "you", foreground="#adb9d7", weight=Pango.Weight.BOLD, scale=0.91, pixels_below_lines=5
+    )
+    log.create_tag(
+        "reply", foreground="#a0bfff", weight=Pango.Weight.BOLD, scale=0.91, pixels_below_lines=5
+    )
     log.create_tag("strong", weight=Pango.Weight.BOLD)
     log.create_tag(
         "heading",
@@ -119,13 +185,45 @@ def tags(log):
         "block",
         family="monospace",
         paragraph_background="#23252a",
-        foreground="#b3cbff",
-        left_margin=24,
-        right_margin=14,
+        foreground="#d3d8e5",
+        left_margin=20,
+        indent=12,
+        right_margin=20,
         pixels_above_lines=3,
         pixels_below_lines=3,
     )
-    log.create_tag("language", family="monospace", scale=0.84, foreground="#b8a8d9")
+    log.create_tag(
+        "language",
+        family="monospace",
+        scale=0.84,
+        foreground="#b4bad0",
+        left_margin=20,
+        indent=12,
+        pixels_above_lines=5,
+        pixels_below_lines=4,
+        paragraph_background="#292b30",
+    )
+    for name, color in {
+        "keyword": "#cd9ded",
+        "function": "#80baff",
+        "string": "#a9cf97",
+        "comment": "#949aa8",
+        "number": "#e8af79",
+    }.items():
+        log.create_tag(name, foreground=color)
+    log.create_tag("space", scale=0.65, pixels_below_lines=2)
+    log.create_tag(
+        "table-head",
+        family="monospace",
+        weight=Pango.Weight.BOLD,
+        paragraph_background="#292b30",
+        indent=12,
+        pixels_above_lines=4,
+        pixels_below_lines=4,
+    )
+    log.create_tag(
+        "table-cell", family="monospace", indent=12, pixels_above_lines=3, pixels_below_lines=3
+    )
     log.create_tag("quote", foreground="#afb3bf", left_margin=22, style=Pango.Style.ITALIC)
     log.create_tag("bullet", foreground="#94b7f2", weight=Pango.Weight.BOLD)
     log.create_tag("column", foreground="#adc0eb", weight=Pango.Weight.BOLD)
@@ -136,11 +234,19 @@ def render(log, text):
         parts = list(markdown_runs(text))
     except (ImportError, ValueError, RecursionError):
         parts = [(text, ())]
+    language = None
     for string, style in parts:
-        if string and style:
+        if style == ("block",):
+            for text, styles in highlighted(string, language):
+                log.insert_with_tags_by_name(log.get_end_iter(), text, *styles)
+        elif string == "\n\n" and not style:
+            log.insert(log.get_end_iter(), "\n")
+            log.insert_with_tags_by_name(log.get_end_iter(), "\n", "space")
+        elif string and style:
             log.insert_with_tags_by_name(log.get_end_iter(), string, *style)
         elif string:
             log.insert(log.get_end_iter(), string)
+        language = string.strip().lower() if style == ("language",) else None
 
 
 def theme():

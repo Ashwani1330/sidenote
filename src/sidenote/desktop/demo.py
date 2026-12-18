@@ -2,12 +2,12 @@
 
 EXAMPLE = "The cache key now includes the locale."
 QUESTION = "What would break if we left it out?"
-DEMO = """**The first visitor could pick the language for everyone.**
+DEMO = """**The first reader would choose the language for everyone.**
 
-Imagine an English reader opens article 42 before a French reader does.
+Suppose an English reader opens article 42 first.
 
 - The first request stores the English article under `article:42`.
-- The next request hits that entry and returns English, even if the reader asked for French.
+- A French reader gets the same entry and sees the English version.
 
 ### Give each translation its own key
 
@@ -21,4 +21,4 @@ def article_key(article_id, locale):
 | `article:42:en` | Hello |
 | `article:42:fr` | Bonjour |
 
-**Test it** by requesting both languages in each order. The second reader should always see their own language."""
+**Test it** in both orders. Each reader should get the language they requested."""

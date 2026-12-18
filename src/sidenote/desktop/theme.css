@@ -1,16 +1,68 @@
-window.sidenote, .page { background: #1b1b1d; color: #e4e4e7; }
-.page { padding: 13px 16px; }
-.brand { font-size: 17px; font-weight: 700; }
-.small { color: #afb0b7; font-size: 12px; }
-.tag { color: #acbfe8; font-weight: 650; font-size: 12px; }
-button, dropdown button { background: #27282c; color: #e5e5eb; border: 1px solid #35363b;
-                           border-radius: 5px; box-shadow: none; padding: 5px 10px; }
-button:hover { background: #34363d; }
-button.ask { background: #a9bef4; color: #18243e; font-weight: 700; }
-button.ask:hover { background: #c0d1f8; }
-button:disabled { opacity: 0.55; }
-.box { border-radius: 6px; border: 1px solid #36373b; background: #222326; }
-.box:focus-within { border-color: #8198cb; }
-textview, textview text { color: #e4e4e7; background: transparent; font-size: 14px; }
-textview text selection { background: #3b5078; color: white; }
-.chat { background: #1b1b1d; border: 1px solid #2e3035; }
+/* The conversation and composer share a surface. Only the rails use a fill. */
+window.sidenote, .sidenote .page {
+  background: #1a1b1d;
+  color: #e0e1e5;
+  font-size: 13px;
+}
+.sidenote windowhandle, .sidenote .header-strip, .sidenote .statusbar {
+  background: #252629;
+  color: #c9cbd1;
+  box-shadow: none;
+  border-radius: 0;
+}
+.sidenote windowhandle { padding: 0; min-height: 0; border: 0; }
+.sidenote .header-strip { padding: 4px 8px 4px 14px; border-bottom: 1px solid #303136; }
+.sidenote .mark { color: #aabff0; margin-right: 4px; }
+.sidenote .brand { color: #eaebef; font-weight: 600; }
+.sidenote .separator { margin-left: 6px; color: #797d86; }
+.sidenote .small { color: #a3a7b0; font-size: 12px; }
+.sidenote .section { color: #bac9e9; font-size: 13px; font-weight: 600; }
+.sidenote .statusbar { border-top: 1px solid #303136; padding: 5px 16px; }
+.sidenote .context { padding: 7px 16px 14px 20px; border-bottom: 1px solid #303136; }
+.sidenote .selection scrollbar, .sidenote .selection slider { min-height: 8px; }
+.sidenote .selection { border-left: 2px solid #8da9db; padding-left: 11px; }
+.sidenote .composer { border-top: 1px solid #34353a; padding: 14px 14px 10px; }
+.sidenote .question { margin: 0 6px; }
+.sidenote .hint { margin-left: 6px; color: #9296a0; font-size: 14px; }
+.sidenote .context .hint { margin-left: 13px; }
+.sidenote textview, .sidenote textview text {
+  background: transparent;
+  color: #dfe0e4;
+  font-size: 14px;
+  caret-color: #bacfff;
+}
+.sidenote textview text selection { background: #3b5078; color: white; }
+.sidenote .selection textview text { color: #d1d4dd; }
+.sidenote button, .sidenote dropdown button, .sidenote checkbutton {
+  color: #c5c8d1;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 400;
+  min-height: 26px;
+  min-width: 16px;
+  border: 0;
+  box-shadow: none;
+  border-radius: 4px;
+  padding: 0 6px;
+  outline-offset: -1px;
+}
+.sidenote button.image-button { padding: 0 5px; }
+.sidenote button:hover, .sidenote checkbutton:hover, .sidenote button:checked {
+  background: #34363c;
+  color: #f0f1f4;
+}
+.sidenote button:active { background: #3d4048; }
+.sidenote button:focus-visible, .sidenote checkbutton:focus-visible { outline: 1px solid #859dce; }
+.sidenote check { min-width: 12px; min-height: 12px; margin-right: 6px; }
+.sidenote check:checked { background: #a8bff2; color: #1b2437; }
+.sidenote button.ask { background: #a9bff3; color: #1b2438; font-weight: 600; }
+.sidenote button.ask.arrow { font-size: 17px; min-width: 26px; padding: 0; }
+.sidenote button.ask:hover { background: #c7d7fc; }
+.sidenote button:disabled, .sidenote checkbutton:disabled { opacity: 0.5; }
+.sidenote popover contents, .sidenote popover list {
+  background: #27282c;
+  color: #dfe0e4;
+}
+.sidenote popover contents { padding: 5px; border: 1px solid #3c3e43; border-radius: 6px; }
+.sidenote popover button { min-width: 122px; padding: 1px 10px; }
+.sidenote popover row:selected { background: #394862; color: white; }
