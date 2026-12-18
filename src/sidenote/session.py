@@ -42,7 +42,15 @@ class SideChat:
         self.approved = None
 
     def prepare(
-        self, quote: str, q: str, provider: str, code: bool, chosen=None, *, trace=False
+        self,
+        quote: str,
+        q: str,
+        provider: str,
+        code: bool,
+        chosen=None,
+        *,
+        trace=False,
+        investigate=False,
     ) -> Draft | None:
         if self.repo:
             self.repo.refresh()
@@ -60,7 +68,15 @@ class SideChat:
         elif self.matches:
             return
         key, fields, outcome_chars = snapshot(
-            self.repo, self.observer, match, quote, q, provider, code, trace
+            self.repo,
+            self.observer,
+            match,
+            quote,
+            q,
+            provider,
+            code,
+            trace,
+            investigate=investigate,
         )
         payload, reuse = self.driver.prepare(provider, key, fields, q, self.history.get(key, []))
         return Draft(key, fields, q, payload, reuse, match, outcome_chars)
@@ -70,6 +86,13 @@ class SideChat:
             self.driver.close()
         backend = draft.key.provider
         try:
+            if draft.key.investigate and (
+                not self.repo
+                or str(self.repo.root) != draft.key.root
+                or self.repo.identity() != draft.key.workspace_id
+                or self.repo.head() != (draft.key.branch, draft.fields["workspace"]["HEAD"])
+            ):
+                raise RuntimeError("Workspace changed. Review again before sending.")
             result = self.driver.run(backend, draft.key, draft.fields, draft.payload, draft.reuse)
         except Exception:
             self.driver.close()
@@ -90,4 +113,6 @@ class SideChat:
         return draft.key, digest(encode(draft.fields))
 
     def needs_review(self, draft: Draft) -> bool:
-        return self.repo is not None and self.approved != self.signature(draft)
+        return self.repo is not None and (
+            self.approved != self.signature(draft) or (draft.key.investigate and not draft.reuse)
+        )

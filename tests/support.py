@@ -21,15 +21,25 @@ def claude(role, text, root):
 
 BACKEND = r"""
 import sys, os, json, time
-assert not os.listdir('.')
 args = sys.argv[1:]
+workspace = '--restricted' in args
+if not workspace:
+    assert not os.listdir('.')
 if 'exec' in args:
     assert 'read-only' in args and '--ephemeral' in args
     d=json.loads(sys.stdin.read().split('\n')[-1])
     print("history=" + str(len(d["recent_side_chat"])))
 else:
-    assert 'stream-json' in args and args[args.index('--tools')+1] == ''
-    assert '--no-session-persistence' in args
+    tools = args[args.index('--tools')+1]
+    assert 'stream-json' in args and '--no-session-persistence' in args
+    assert '--strict-mcp-config' in args and 'mcp__*' in args and '--safe-mode' in args
+    assert not {'--resume', '--continue', '--fork-session', '--add-dir'} & set(args)
+    if workspace:
+        assert tools == 'Read,Glob,Grep' and args[args.index('--permission-mode')+1] == 'dontAsk'
+        assert '--max-turns' in args and '--settings' in args
+        assert os.path.isfile('cache.ts')
+    else:
+        assert tools == ''
     for n,line in enumerate(sys.stdin,1):
         row=json.loads(line)
         assert row['type']=='user' and row['message']['role']=='user'
@@ -39,8 +49,20 @@ else:
             continue
         if d['question']=='slow':
             time.sleep(5)
-        print(json.dumps(dict(type='system',subtype='init')),flush=True)
-        print(json.dumps(dict(type='result',subtype='success',usage={'cache_read_input_tokens':99},result='**turn** '+str(n))),flush=True)
+        if workspace:
+            assert 'code_now' not in d and 'outcome_candidates' not in d
+            if n == 1:
+                enabled = tools.split(',') + (['Bash'] if d['question']=='unsafe' else [])
+                print(json.dumps(dict(type='system',subtype='init',tools=enabled,permissionMode='dontAsk')),flush=True)
+            for tool in ('Grep','Read'):
+                block = dict(type='tool_use',name=tool)
+                print(json.dumps(dict(type='assistant',message=dict(content=[block]))),flush=True)
+            with open('cache.ts') as f:
+                answer = f.read().strip()
+        else:
+            print(json.dumps(dict(type='system',subtype='init')),flush=True)
+            answer = '**turn** '+str(n)
+        print(json.dumps(dict(type='result',subtype='success',usage={'cache_read_input_tokens':99},result=answer)),flush=True)
 """
 
 

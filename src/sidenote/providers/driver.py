@@ -21,18 +21,22 @@ def executable(name):
     return shutil.which(name, path=os.environ.get("PATH", "") + ":" + str(HOME / ".local/bin"))
 
 
-def cli(provider):
+def cli(provider, *, investigate=False):
     adapters = {"claude": claude, "codex": codex}
     if provider not in adapters:
         raise ValueError("Unknown provider")
     binary = executable(provider)
     if not binary:
         raise RuntimeError(f"{provider} was not found on PATH. Install it or switch providers.")
+    if investigate:
+        if provider != "claude":
+            raise ValueError("Workspace agent is available only with Claude.")
+        return claude.command(binary, investigate=True)
     return adapters[provider].command(binary)
 
 
 class Driver:
-    """One active, tool-disabled Claude process. Codex uses bounded one-shot calls."""
+    """One isolated Claude side session. Codex uses bounded one-shot calls."""
 
     def __init__(self):
         self._clear()
@@ -47,6 +51,7 @@ class Driver:
         self.cancel = threading.Event()
         self.err = deque(maxlen=4)
         self.usage = {}
+        self.tools = {}
 
     def reusable(self, key):
         return (
@@ -59,7 +64,9 @@ class Driver:
 
     def prepare(self, provider, key, fields, question, history):
         reuse = provider == "claude" and self.reusable(key)
-        payload = make_payload(fields, question, self.previous if reuse else None, history)
+        payload = make_payload(
+            fields, question, self.previous if reuse else None, history, investigate=key.investigate
+        )
         return payload, reuse
 
     def stop(self):
@@ -85,13 +92,17 @@ class Driver:
             self.scratch.cleanup()
         self._clear()
 
-    def _start(self, provider):
+    def _start(self, provider, key):
         if self.proc:
             raise RuntimeError("The previous session is still open.")
-        self.scratch = tempfile.TemporaryDirectory(prefix="sidenote-")
+        if key.investigate:
+            cwd = key.root
+        else:
+            self.scratch = tempfile.TemporaryDirectory(prefix="sidenote-")
+            cwd = self.scratch.name
         self.proc = sp.Popen(
-            cli(provider),
-            cwd=self.scratch.name,
+            cli(provider, investigate=key.investigate),
+            cwd=cwd,
             stdin=sp.PIPE,
             stdout=sp.PIPE,
             stderr=sp.PIPE,
@@ -110,7 +121,7 @@ class Driver:
         if reuse and not self.reusable(key):
             raise RuntimeError("Session expired. Review the fresh snapshot and retry.")
         if not reuse:
-            self._start(provider)
+            self._start(provider, key)
         if self.cancel.is_set():
             self.stop()
             raise RuntimeError("Stopped")
@@ -119,7 +130,9 @@ class Driver:
         timer.start()
         try:
             if provider == "claude":
-                answer, self.usage = claude.exchange(self.proc, payload, self.err)
+                answer, self.usage, self.tools = claude.exchange(
+                    self.proc, payload, self.err, investigate=key.investigate, first=not reuse
+                )
             else:
                 answer = codex.exchange(self.proc, payload)
             if not answer:

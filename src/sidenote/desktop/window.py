@@ -104,16 +104,15 @@ class Window:
         self.entry = editor(composer, "Question", 46, max_height=120, placeholder=self.prompt)
         tools = row(composer, "actions")
         self.inspect = button(tools, "Inspect context", self.review)
-        self.code = Gtk.CheckButton(label="Source code", active=True)
-        self.code.set_tooltip_text(
-            "Up to 2,300 source characters by default. Inspect context to review or expand."
-        )
-        tools.append(self.code)
-        self.copy = button(tools, "Copy Markdown", self.copy_answer, icon="edit-copy")
-        tools.append(Gtk.Box(hexpand=True))
         self.backend = Gtk.DropDown.new_from_strings(["Claude", "Codex"])
         self.backend.set_selected(0 if executable("claude") else 1)
         self.backend.set_tooltip_text("Answering agent")
+        self.code = Gtk.DropDown.new_from_strings(self.source_modes())
+        self.code.update_property([Gtk.AccessibleProperty.LABEL], ["Source access"])
+        self.code.set_tooltip_text("Choose source access. Workspace agent requires Claude.")
+        tools.append(self.code)
+        self.copy = button(tools, "Copy Markdown", self.copy_answer, icon="edit-copy")
+        tools.append(Gtk.Box(hexpand=True))
         tools.append(self.backend)
         self.send = button(tools, "→", self.ask)
         self.send.add_css_class("ask")
@@ -145,9 +144,9 @@ class Window:
         self.win.add_controller(keys)
         self.win.connect("close-request", self.hide)
         self.selector.connect("notify::selected", lambda *_: self.invalidate(keep=True))
-        self.backend.connect("notify::selected", lambda *_: self.invalidate(keep=True))
+        self.backend.connect("notify::selected", self.change_provider)
         self.trace.connect("toggled", self.trace_changed)
-        self.code.connect("toggled", lambda *_: self.invalidate(keep=True))
+        self.code.connect("notify::selected", self.change_source)
         self.excerpt.get_buffer().connect("changed", self.invalidate)
         self.entry.get_buffer().connect("changed", self.edit_entry)
         GLib.timeout_add(350, self.tick)
@@ -155,6 +154,24 @@ class Window:
 
     def provider(self):
         return ("claude", "codex")[self.backend.get_selected()]
+
+    def source_modes(self):
+        modes = ["Excerpts", "No source"]
+        if self.provider() == "claude":
+            modes.append("Workspace agent")
+        return modes
+
+    def change_provider(self, *_):
+        selected = int(self.code.get_selected() == 1)
+        self.code.set_model(Gtk.StringList.new(self.source_modes()))
+        self.code.set_selected(selected)
+        self.change_source()
+
+    def change_source(self, *_):
+        if not self.busy:
+            self.state.driver.close()
+            self.state.approved = None
+            self.invalidate(keep=True)
 
     def stamp(self, path):
         try:
@@ -181,8 +198,13 @@ class Window:
             self.send.set_icon_name("media-playback-stop-symbolic")
             action = "Stop"
         elif self.reviewing:
-            self.send.set_label("Send")
-            action = "Send reviewed context (Enter)"
+            allow = self.draft.key.investigate
+            self.send.set_label("Allow & ask" if allow else "Send")
+            action = (
+                "Allow workspace search and ask (Enter)"
+                if allow
+                else "Send reviewed context (Enter)"
+            )
         else:
             self.send.set_label("→")
             self.send.add_css_class("arrow")
@@ -207,9 +229,22 @@ class Window:
         if self.reviewing and self.draft:
             self.log.insert_with_tags_by_name(
                 self.log.get_end_iter(),
-                "Context for " + self.provider().title() + "\n\n",
+                "Context for " + self.provider().title() + "\n",
                 "heading",
             )
+            if self.draft.key.investigate:
+                self.log.insert_with_tags_by_name(
+                    self.log.get_end_iter(), "Allow Claude to search this folder?\n", "strong"
+                )
+                self.log.insert_with_tags_by_name(
+                    self.log.get_end_iter(), self.draft.key.root + "\n", "inline"
+                )
+                self.log.insert(
+                    self.log.get_end_iter(),
+                    "Claude may send file contents to your provider without another preview, "
+                    "including untracked files. Shell and editing tools are disabled.\n\n"
+                    "Access continues for follow-ups. Choose Excerpts for per-snippet review.\n\n",
+                )
             if self.draft.reuse:
                 self.log.insert(
                     self.log.get_end_iter(),
@@ -238,7 +273,13 @@ class Window:
                     for name, text in v.items():
                         self.log.insert_with_tags_by_name(
                             self.log.get_end_iter(),
-                            (name if name == "HEAD" else name.replace("_", " ").capitalize())
+                            (
+                                "Project"
+                                if name == "workspace"
+                                else name
+                                if name == "HEAD"
+                                else name.replace("_", " ").capitalize()
+                            )
                             + "   ",
                             "strong",
                         )
@@ -252,10 +293,11 @@ class Window:
                                 self.log.insert(self.log.get_end_iter(), message["text"])
                             self.log.insert(self.log.get_end_iter(), "\n")
                         else:
-                            self.log.insert(
-                                self.log.get_end_iter(),
-                                (text if isinstance(text, str) else encode(text)) + "\n",
-                            )
+                            if isinstance(text, dict):
+                                text = "   ·   ".join(f"{kind} × {n}" for kind, n in text.items())
+                            elif isinstance(text, list):
+                                text = ", ".join(text)
+                            self.log.insert(self.log.get_end_iter(), (text or "—") + "\n")
                     self.log.insert(self.log.get_end_iter(), "\n")
             if not self.draft.reuse and self.history():
                 self.log.insert_with_tags_by_name(
@@ -304,7 +346,10 @@ class Window:
                 self.log,
                 "**Ask about this passage**\n\n"
                 + (
-                    "Use **Inspect context** to see which messages and source lines go with your selection."
+                    "Claude can search the project after you approve access. "
+                    "Use **Inspect context** to check the folder and conversation."
+                    if self.state.repo and self.code.get_selected() == 2
+                    else "Use **Inspect context** to see which messages and source lines go with your selection."
                     if self.state.repo
                     else "Choose **Open folder** to include matching messages and code from your project."
                 ),
@@ -329,6 +374,8 @@ class Window:
 
     def choose(self, root):
         self.demo = False
+        if self.code.get_selected() == 2 and (not self.state.repo or self.state.repo.root != root):
+            self.code.set_selected(0)
         self.state.workspace(root)
         self.project.set_text(root.name if root else "Open folder")
         self.project.set_tooltip_text(str(root) if root else "No transcript or code lookup")
@@ -413,7 +460,10 @@ class Window:
             return
         self.busy = "load"
         self.controls()
-        model, include = (self.provider(), self.code.get_active() if self.state.repo else False)
+        model = self.provider()
+        include = self.state.repo is not None and self.code.get_selected() != 1
+        investigate = include and self.code.get_selected() == 2
+        reviewed = self.draft if intent == "confirm" else None
 
         def done(result, error):
             if self.closed:
@@ -448,13 +498,23 @@ class Window:
                     self.project.set_text(
                         f"{self.state.repo.root.name}  /  {self.state.repo.branch}"
                     )
-                self.reviewing = intent == "review" or (
-                    intent == "ask" and self.state.needs_review(self.draft)
+                changed = reviewed is not None and (
+                    reviewed.key != self.draft.key or reviewed.payload != self.draft.payload
+                )
+                self.reviewing = (
+                    changed
+                    or intent == "review"
+                    or (intent == "ask" and self.state.needs_review(self.draft))
                 )
                 if self.reviewing:
-                    self.status.set_text(
-                        f"Review before sending  ·  {len(self.draft.payload):,} new characters"
-                    )
+                    if changed:
+                        self.status.set_text("Context changed. Review again before sending.")
+                    elif investigate:
+                        self.status.set_text("Workspace access  ·  Further reads have no preview")
+                    else:
+                        self.status.set_text(
+                            f"Review before sending  ·  {len(self.draft.payload):,} new characters"
+                        )
                 elif intent != "ask":
                     self.status.set_text(
                         f"Enter to ask {self.provider().title()}   ·   Shift + Enter for a new line"
@@ -465,11 +525,16 @@ class Window:
                 later = self.pending
                 self.pending = None
                 self.show(later)
-            elif self.draft and intent == "ask" and (not self.reviewing):
+            elif self.draft and intent in ("ask", "confirm") and not self.reviewing:
                 self.submit()
 
         trace = self.trace.get_active()
-        self.worker(lambda: self.state.prepare(text, q, model, include, chosen, trace=trace), done)
+        self.worker(
+            lambda: self.state.prepare(
+                text, q, model, include, chosen, trace=trace, investigate=investigate
+            ),
+            done,
+        )
 
     def trace_changed(self, *_):
         if self.reviewing and not self.busy and not self.updating:
@@ -487,9 +552,12 @@ class Window:
             self.draft.fields.get("outcome_candidates", [])
         )
         mode = "warm Claude" if self.draft.reuse else "same chat" if self.history() else "new chat"
-        self.info.set_text(
-            f"{origin}  ·  {count} code excerpt{('s' if count != 1 else '')}  ·  {mode}"
-        )
+        access = f"{count} code excerpt{('s' if count != 1 else '')}"
+        if self.draft.key.investigate:
+            access = "workspace search"
+        elif not self.draft.key.include_code:
+            access = "no source"
+        self.info.set_text(f"{origin}  ·  {access}  ·  {mode}")
 
     def review(self):
         if self.reviewing:
@@ -521,6 +589,12 @@ class Window:
                 self.draw()
                 counts = self.state.driver.usage
                 brief = f"Sent {len(self.draft.payload):,} characters"
+                if self.draft.key.investigate:
+                    tools = self.state.driver.tools
+                    brief = (
+                        "  ·  ".join(f"{name} × {n}" for name, n in tools.items())
+                        or "No tools requested"
+                    )
                 if "cache_read_input_tokens" in counts:
                     brief += f"  ·  {counts['cache_read_input_tokens']:,} cached tokens reported"
                 self.status.set_tooltip_text(
@@ -545,7 +619,7 @@ class Window:
                 self.entry.grab_focus()
                 self.status.set_text("Type a question first")
             elif self.reviewing and self.draft and (self.draft.question == value(self.entry)):
-                self.submit()
+                self.refresh("confirm")
             else:
                 self.refresh("ask")
 

@@ -87,11 +87,24 @@ class Repository:
         self.map = {}
         self.paths = []
 
+    def identity(self):
+        """Identify the directory itself even if the path has been replaced."""
+        if (
+            self.root in (Path("/"), Path.home())
+            or self.root.resolve(strict=True) != self.root
+            or not self.root.is_dir()
+        ):
+            raise ValueError("Choose a specific, trusted workspace folder.")
+        stat = self.root.stat()
+        return stat.st_dev, stat.st_ino
+
+    def head(self):
+        branch = git(self.root, "branch", "--show-current")
+        revision = git(self.root, "rev-parse", "--short", "HEAD")
+        return branch or revision or "no Git branch", revision
+
     def refresh(self):
-        self.branch = git(self.root, "branch", "--show-current")
-        self.revision = git(self.root, "rev-parse", "--short", "HEAD")
-        if not self.branch:
-            self.branch = self.revision or "no Git branch"
+        self.branch, self.revision = self.head()
         raw = git(self.root, "ls-files", "-z", "--cached")
         paths = []
         for name in raw.split("\0"):
