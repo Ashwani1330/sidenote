@@ -19,6 +19,7 @@ classifiers = [
 sidenote = "sidenote.cli:main"
 
 [project.optional-dependencies]
+highlight = ["Pygments>=2.13,<3"]
 dev = ["ruff>=0.16,<0.18"]
 
 [tool.setuptools.packages.find]

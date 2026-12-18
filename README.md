@@ -6,7 +6,11 @@ Copy a sentence from Zed, open SideNote and ask a follow-up. SideNote can find t
 
 [Quick start](#quick-start) · [How it works](docs/architecture.md) · [Privacy](docs/privacy.md) · [Contributing](CONTRIBUTING.md)
 
-![A coding agent continues testing a cache fix while SideNote explains why English and French translations need different keys.](docs/assets/side-conversation.svg)
+<p align="center">
+  <img src="docs/assets/sidenote.png" width="564" alt="SideNote showing a selected sentence about a cache key, a follow-up question and an answer with Python code and a table of translations.">
+  <br>
+  <em>The GTK app running its offline example. Try it with <code>./run --example</code>.</em>
+</p>
 
 **Developer preview** for Linux and Wayland. Built with Python and GTK 4. Works with Claude Code and Codex through their local CLIs. The niri shortcut is optional.
 
@@ -29,18 +33,18 @@ sudo pacman -S --needed python git gtk4 python-gobject python-markdown-it-py wl-
 ./run --example
 ```
 
-Choose **Quit** after the preview. For live questions, sign in to either Claude Code or Codex and make sure its command is available on your PATH. Use a project you trust.
+Choose **… → Quit** after the preview. For live questions, sign in to either Claude Code or Codex and make sure its command is available on your PATH. Use a project you trust.
 
 ```sh
 ./run --blank
 ```
 
 1. Click **Open folder** and select the project root you opened in Zed.
-2. Copy a distinct sentence from an agent reply. Click **From clipboard**.
-3. Type a question and press **Enter**. Check the proposed context and choose **Send**. A repeated passage may need a turn selection.
-4. Ask a follow-up or copy a different passage. **Esc** hides the window. **Quit** clears SideNote’s in-memory history.
+2. Copy a distinct sentence from an agent reply. Click the clipboard icon beside **Selection**.
+3. If the passage appears more than once, choose the matching turn. Type a question and press **Enter**. Review the proposed context and choose **Send**.
+4. Ask a follow-up or copy a different passage. **Esc** hides the window. **… → Quit** clears SideNote’s in-memory history.
 
-Use **Inspect context** to see the evidence, **Source code** to control file excerpts and **Detach** for a passage-only chat. An unchanged follow-up can send immediately on Enter. The selected CLI can send data to its provider and consume your usage allowance. [See what leaves the machine](docs/privacy.md).
+Use **Inspect context** to see the evidence, **Source code** to control file excerpts and **… → Detach** for a passage-only chat. An unchanged follow-up can send immediately on Enter. The selected CLI can send data to its provider and consume your usage allowance. [See what leaves the machine](docs/privacy.md).
 
 ### Open from anywhere with niri
 
@@ -50,9 +54,11 @@ Use **Inspect context** to see the evidence, **Source code** to control file exc
 
 Copy text, then press **Ctrl + Alt + Q**. This installs a launcher in `~/.local/bin`, backs up the default niri config before changing it, and adds a shortcut and floating-window rule. Undo it with `./run --uninstall`. [Setup, upgrades and troubleshooting](docs/usage.md)
 
+To upgrade an existing install, choose **… → Quit** and run `./run --install` from the updated checkout. The shortcut launches a separate copy of the app.
+
 ## What makes an answer specific?
 
-In the example above, “What if we left it out?” only makes sense if the assistant knows what *it* refers to. SideNote looks for the copied sentence in saved replies from the selected workspace. It can then include the original bug report, a nearby paragraph, and the function that builds the cache key.
+In the screenshot, “What would break if we left it out?” only makes sense if the assistant knows what *it* refers to. SideNote looks for the copied sentence in saved replies from the selected workspace. It can then include the original bug report, a nearby paragraph, and the function that builds the cache key.
 
 | Evidence | Where it comes from |
 | --- | --- |

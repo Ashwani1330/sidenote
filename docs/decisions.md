@@ -42,6 +42,8 @@ The process can be warm while the model cache is cold. Both [Anthropic](https://
 
 ## Keep the desktop easy to change
 
-Python lets the retrieval code, subprocess adapters and tests run without a desktop. GTK supplies native text selection, keyboard shortcuts and a small Wayland window. Markdown is parsed into text spans and GTK tags. This avoids a browser runtime and prevents a model answer from fetching images or executing embedded HTML. Tables become labelled rows that fit the narrow window.
+Python lets the retrieval code, subprocess adapters and tests run without a desktop. GTK supplies native text selection, keyboard shortcuts and a small Wayland window. Markdown is parsed into text spans and GTK tags. This avoids a browser runtime and prevents a model answer from fetching images or executing embedded HTML. Small tables use aligned columns. Wide or variable-width cells become labelled rows so they remain readable in a narrow window. Optional Pygments highlighting only styles short code blocks and leaves the copied Markdown untouched.
+
+The workspace and selection stay above the scrolling transcript so you can check which passage a question belongs to. The selection grows to five typical lines before it scrolls. The composer holds the provider and context controls together. Less frequent actions live in the title bar menu, leaving more vertical space for the answer.
 
 The [Python packaging guide](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/) explains why a `src/` layout helps catch imports from an uninstalled checkout. The repository has an explicit development launcher and separately tests the installed package. The standalone niri launcher bundles the same package and stylesheet into a Python zip application. It does not depend on the checkout staying in one place.

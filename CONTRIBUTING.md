@@ -27,6 +27,10 @@ With system packages already installed, use `env PYTHONPATH=src python3 -m unitt
 
 To build a wheel locally, run `.venv/bin/python -m pip wheel --no-deps . -w dist`. Build and test commands never publish it.
 
+## Refresh the README screenshot
+
+Quit any existing SideNote window before starting the preview. Run `./run --example` with Pygments installed and capture the application window only. Save the PNG as [docs/assets/sidenote.png](docs/assets/sidenote.png). Check that the whole example fits and the **Offline example** label is visible. Keep workspaces, clipboard text and real account data out of the image.
+
 ## Where to make a change
 
 | Goal | Code | Regression check |
@@ -35,7 +39,7 @@ To build a wheel locally, run `.venv/bin/python -m pip wheel --no-deps . -w dist
 | Improve which lines reach the model | [context/repository.py](src/sidenote/context/repository.py) | [Evaluation guide](docs/evaluation.md) |
 | Change session scope or replay | [session.py](src/sidenote/session.py) and [payload.py](src/sidenote/context/payload.py) | [test_session.py](tests/test_session.py) |
 | Add an answering backend | [providers](src/sidenote/providers) and [CLI](src/sidenote/cli.py) | Add a fake executable to [support.py](tests/support.py) |
-| Change formatting or keyboard behavior | [desktop](src/sidenote/desktop) | [test_markdown.py](tests/test_markdown.py) and [test_window.py](tests/test_window.py) |
+| Change the layout, formatting or shortcuts | [layout.py](src/sidenote/desktop/layout.py), [theme.css](src/sidenote/desktop/theme.css), [window.py](src/sidenote/desktop/window.py) and [markdown.py](src/sidenote/desktop/markdown.py) | [test_markdown.py](tests/test_markdown.py) and [test_window.py](tests/test_window.py) |
 | Change shortcuts or installation | [niri.py](src/sidenote/desktop/niri.py) | [test_niri.py](tests/test_niri.py) |
 
 ## Review checklist
