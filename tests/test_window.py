@@ -83,3 +83,31 @@ class WindowTests(WorkspaceCase):
             self.assertIsNone(self.state.repo)
             self.assertFalse(window.code.get_visible())
             self.assertEqual(value(window.excerpt), self.quote)
+
+            # Previewing extra evidence is always local, even with a question ready.
+            self.source.write_text("""async function cacheArticle() {
+  await client.post("/article", {useLocale: true});
+  return client.get("/state");
+}
+""")
+            window.choose(self.root)
+            window.load("Sends useLocale: true to /article")
+            window.entry.get_buffer().set_text("Why?")
+            window.ask()
+            wait_for(lambda: window.reviewing and not window.busy)
+            self.assertTrue(window.trace.get_visible())
+            self.assertNotIn("outcome_candidates", window.draft.fields)
+            with patch.object(self.state, "send") as send:
+                window.trace.set_active(True)
+                wait_for(lambda: window.reviewing and not window.busy)
+                self.assertIn("Possible return paths", value(window.transcript))
+                self.assertIn("outcome_candidates", window.draft.fields)
+                window.trace.set_active(False)
+                wait_for(lambda: window.reviewing and not window.busy)
+                self.assertNotIn("outcome_candidates", window.draft.fields)
+                window.trace.set_active(True)
+                wait_for(lambda: window.reviewing and not window.busy)
+                window.load(self.quote)
+                self.assertFalse(window.trace.get_active())
+                self.assertFalse(window.trace.get_visible())
+                send.assert_not_called()

@@ -39,6 +39,7 @@ A probe lists match counts, approximate turn numbers, filenames and the size of 
 | A symbol is both imported and declared | Prefer the definition for a question about behavior |
 | A related question uses a second selection | Reuse only a matching side session |
 | A flag crosses an HTTP boundary | Show the client call and URL, matching route, forwarding and conditional use. See [test_http.py](../tests/test_http.py) |
+| An error returns through a shared guard | Enable **Trace outcome** and verify the error, response and both callers. Turning it off keeps the original source excerpts unchanged. |
 | Two handlers share a method and path | Leave the receiving route unresolved |
 | A provider call fails or is stopped | Record no successful exchange and discard the failed process |
 
@@ -55,6 +56,7 @@ Record the expected turn and source line range **before** looking at the answer.
 | Transcript candidates | 12 recent Claude files, 64 Codex headers, 24 scoped files overall |
 | Per file | Last 20 MB on initial lookup, up to 450 visible records retained. Records over 1 MB are skipped. |
 | Code | Up to 180 tracked file candidates, 240 KB each, up to 2,300 characters of numbered source in two ordinary excerpts or up to six HTTP excerpts |
+| Optional outcome lookup | Up to 2,300 additional numbered source characters in seven excerpts. Filenames and JSON framing are extra. |
 | Input | Up to 6,000 selection characters and 3,000 question characters in the window |
 | Side memory | Six histories with eight exchanges each. A cold request includes up to two clipped exchanges. |
 | Active Claude process | Rotate before the next send after eight exchanges or 32,000 cumulative application-level characters |

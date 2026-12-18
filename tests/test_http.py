@@ -130,3 +130,142 @@ class RequestTests(WorkspaceCase):
         self.assertNotIn("code_now", self.draft(quote=self.selection, code=False).fields)
         unrelated = self.draft(quote="A draftOnly cache key")
         self.assertLessEqual(len(unrelated.fields["code_now"]), 2)
+
+    def add_result_path(self):
+        self.write(
+            "editor.ts",
+            """export async function submitArticle(article) {
+  const result = await client.post(getPublishUrl(), {draftOnly: true});
+  if (result.status !== "ok") return review(result);
+  const denied = publishingGuard(result);
+  if (denied) return review(result);
+}
+export function checkArticle(result) {
+  const denied = publishingGuard(result);
+  if (denied) return review(result);
+}
+""",
+        )
+        self.write(
+            "policy.ts",
+            """export function publishingGuard(result) {
+  if (result.draftOnly && !result.author) return "missing author";
+}
+export const review = (result) =>
+  response(200, {
+    status: "needs_review",
+  });
+""",
+        )
+        self.write(
+            "actions.ts",
+            """export async function editorRoutes(app) {
+  app.post("/editor", submitArticle);
+  app.get("/editor/:id", checkArticle);
+}
+""",
+        )
+        self.write(
+            "routes.ts",
+            """export async function publicRoutes(app) {
+  app.post("/publish", publish);
+}
+""",
+        )
+        self.write("app.ts", "app.register(editorRoutes);\napp.register(publicRoutes);")
+        self.write(
+            "storage.ts",
+            """export function writeArticle(options) {
+  let mode = options.mode || "draft";
+  if (draftOnly) {
+    if (restricted) throw new Error("restricted");
+  }
+  if (mode === "blocked") {
+    const fallbackMode = modes[0];
+    mode = fallbackMode;
+  }
+}
+""",
+        )
+        self.write(
+            "jobs.ts",
+            """async function saveState(result) {
+  await store({
+    status: "failed",
+  });
+}
+export function submitJob(req) {
+  return writeArticle({
+    draftOnly: req.draftOnly === true,
+  });
+}
+export async function runJob(req) {
+  try {
+    const article = await submitJob(req);
+  } catch (err) {
+    await saveState({ kind: "failed", error: err.message });
+  }
+}
+""",
+        )
+        # Keep exactly one forwarding function in this scenario.
+        self.write("service.ts", "const defaultMode = 'draft';")
+
+    def test_outcome_is_optional_and_tracks_both_sides(self):
+        self.add_result_path()
+        plain = self.draft(quote=self.selection)
+        self.assertNotIn("outcome_candidates", plain.fields)
+        self.assertNotIn("needs_review", plain.payload)
+        self.assertGreater(plain.outcome_chars, 0)
+        trace = self.state.prepare(self.selection, "Why?", "claude", True, trace=True)
+        self.assertEqual(trace.fields["code_now"], plain.fields["code_now"])
+        extra = trace.fields["outcome_candidates"]
+        self.assertEqual(trace.outcome_chars, sum(len(b["lines"]) for b in extra))
+        self.assertLessEqual(trace.outcome_chars, 2300)
+        self.assertLessEqual(len(extra), 7)
+        text = "\n".join(b["lines"] for b in extra)
+        full = text + "\n" + "\n".join(b["lines"] for b in trace.fields["code_now"])
+        self.assertEqual(full.count("draftOnly &&"), 1)
+        for expected in (
+            "needs_review",
+            "register(publicRoutes)",
+            "register(editorRoutes)",
+            '"/editor"',
+            '"/editor/:id"',
+            "mode = fallbackMode",
+            'status: "failed"',
+            "catch (err)",
+        ):
+            self.assertIn(expected, text)
+        self.assertEqual(text.count("publishingGuard(result);"), 2)
+        self.assertNotIn("privateHandler", text)
+
+    def test_outcome_delta_review_and_source_off(self):
+        self.add_result_path()
+
+        def ask(trace, source=True):
+            return self.state.prepare(self.selection, "Why?", "claude", source, trace=trace)
+
+        self.state.send(ask(False))
+        extended = ask(True)
+        self.assertTrue(extended.reuse)
+        self.assertEqual(
+            list(json.loads(extended.payload)["replace_changed_fields"]), ["outcome_candidates"]
+        )
+        self.assertTrue(self.state.needs_review(extended))
+        self.state.send(extended)
+        self.assertEqual(json.loads(ask(True).payload)["replace_changed_fields"], {})
+        self.assertIsNone(
+            json.loads(ask(False).payload)["replace_changed_fields"]["outcome_candidates"]
+        )
+        off = ask(True, False)
+        self.assertNotIn("code_now", off.fields)
+        self.assertNotIn("outcome_candidates", off.fields)
+        self.assertFalse(off.reuse)
+        self.assertEqual(off.outcome_chars, 0)
+        (self.root / "policy.ts").write_text(
+            (self.root / "policy.ts").read_text().replace("needs_review", "queued")
+        )
+        changed = ask(True)
+        self.assertIn("queued", changed.payload)
+        self.assertTrue(self.state.needs_review(changed))

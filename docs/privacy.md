@@ -14,7 +14,7 @@ SideNote prepares context locally. **Sending a question can transfer text, trans
 | Git | Branch, short commit ID and tracked paths. The working tree is read directly. |
 | Source | A bounded set of files selected by extension and path. The reader checks for symlinks, paths outside the root, binary content and some common credential patterns. |
 
-Transcript parsing ignores tool calls, tool results and reasoning blocks. Agent replies can still quote private code or credentials. Filename filters and simple credential checks can miss sensitive content. For HTTP questions, the source budget can span up to six excerpts, including URL defaults and potential handlers. Check the filenames and lines in **Inspect context**. Turning off **Source code** disables retrieved file snippets only. It does not scrub copied text, transcript messages or workspace metadata.
+Transcript parsing ignores tool calls, tool results and reasoning blocks. Agent replies can still quote private code or credentials. Filename filters and simple credential checks can miss sensitive content. For HTTP questions, the default source budget can span six excerpts, including URL defaults and potential handlers. **Trace outcome** can add up to seven excerpts from the same filtered workspace. It is off by default. Turning it off excludes the extra field from future snapshots. It cannot remove text already seen by a running provider session. Check the filenames and lines in **Inspect context**. Turning off **Source code** disables retrieved file snippets only. It does not scrub copied text, transcript messages or workspace metadata.
 
 ## When you ask
 

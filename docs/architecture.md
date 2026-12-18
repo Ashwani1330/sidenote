@@ -62,6 +62,14 @@ Suppose the selected sentence is “Sends `draftOnly: true` to `/publish`.” Th
 
 This is a heuristic. Wrapper clients, computed URLs and aliased fields may need manual inspection. A source default can differ from the deployed target. SideNote never calls the endpoint or reads an environment file to resolve it.
 
+### Following the result back
+
+A publishing worker can reject an article while the API replies with HTTP 200 and a review status. Seeing only the outbound request leaves that distinction unexplained.
+
+[The optional lookup](../src/sidenote/context/outcome.py) uses the same filtered files. It looks for a catch near a worker call, fallback assignments near field checks, and functions that use the field to guard a response. When a guard is shared, it looks for the handlers that call it and their route declarations. Matching registrations indicate which routes exist in the code. They cannot tell you which server processed a particular request.
+
+The preview shows these candidates separately. Enabling **Trace outcome** adds a separate field to the reviewed message. If a Claude session remains active, an unchanged request excerpt can stay in that session while only the extra field and new question travel on the next turn. Toggling the option requires no model calls. Dynamic dispatch, nested functions and indirect imports can leave gaps.
+
 ## What the observer observes
 
 [transcripts.py](../src/sidenote/context/transcripts.py) reads visible text from Claude and Codex JSONL records. A file cursor records the last complete line. When a writer appends half a JSON record, SideNote waits for the terminating newline. A changed inode or a detected truncation invalidates prior state.

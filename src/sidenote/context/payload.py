@@ -32,11 +32,13 @@ class SessionKey:
     include_code: bool
 
 
-def snapshot(repo, observer, match, quote, question, provider, include_code):
+def snapshot(repo, observer, match, quote, question, provider, include_code, trace=False):
     context = observer.context(match) if match else {}
     workspace = repo.map if repo else {}
-    code = (
-        repo.search(quote, question, match.focus if match else "") if repo and include_code else []
+    code, outcome = (
+        repo.lookup(quote, question, match.focus if match else "")
+        if repo and include_code
+        else ([], [])
     )
     # No unique parent means no automatic reuse across unrelated selections.
     identity = SessionKey(
@@ -48,7 +50,9 @@ def snapshot(repo, observer, match, quote, question, provider, include_code):
         include_code,
     )
     fields = {"workspace": workspace, "conversation": context, "code_now": code, "selection": quote}
-    return identity, {k: v for k, v in fields.items() if v}
+    if trace and outcome:
+        fields["outcome_candidates"] = outcome
+    return identity, {k: v for k, v in fields.items() if v}, sum(len(x["lines"]) for x in outcome)
 
 
 def make_payload(fields, question, previous, history):
@@ -78,3 +82,4 @@ class Draft:
     payload: str
     reuse: bool
     match: Match | None
+    outcome_chars: int = 0

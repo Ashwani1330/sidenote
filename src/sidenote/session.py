@@ -41,7 +41,9 @@ class SideChat:
         self.history.pop(key, None)
         self.approved = None
 
-    def prepare(self, quote: str, q: str, provider: str, code: bool, chosen=None) -> Draft | None:
+    def prepare(
+        self, quote: str, q: str, provider: str, code: bool, chosen=None, *, trace=False
+    ) -> Draft | None:
         if self.repo:
             self.repo.refresh()
             self.observer.refresh()
@@ -57,9 +59,11 @@ class SideChat:
             match = self.matches[0]
         elif self.matches:
             return
-        key, fields = snapshot(self.repo, self.observer, match, quote, q, provider, code)
+        key, fields, outcome_chars = snapshot(
+            self.repo, self.observer, match, quote, q, provider, code, trace
+        )
         payload, reuse = self.driver.prepare(provider, key, fields, q, self.history.get(key, []))
-        return Draft(key, fields, q, payload, reuse, match)
+        return Draft(key, fields, q, payload, reuse, match, outcome_chars)
 
     def send(self, draft: Draft) -> str:
         if not draft.reuse:

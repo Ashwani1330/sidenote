@@ -88,6 +88,11 @@ class Window:
         context.append(self.selector)
         self.selector.set_visible(False)
 
+        self.trace = Gtk.CheckButton(visible=False, halign=Gtk.Align.START)
+        self.trace.set_tooltip_text(
+            "Include likely fallback, error handling and response code for this selection"
+        )
+        context.append(self.trace)
         self.transcript = editor(body, "Conversation", 110)
         self.log = self.transcript.get_buffer()
         tags(self.log)
@@ -101,7 +106,7 @@ class Window:
         self.inspect = button(tools, "Inspect context", self.review)
         self.code = Gtk.CheckButton(label="Source code", active=True)
         self.code.set_tooltip_text(
-            "Include up to 2,300 source characters from tracked files. Inspect context before sending."
+            "Up to 2,300 source characters by default. Inspect context to review or expand."
         )
         tools.append(self.code)
         self.copy = button(tools, "Copy Markdown", self.copy_answer, icon="edit-copy")
@@ -141,6 +146,7 @@ class Window:
         self.win.connect("close-request", self.hide)
         self.selector.connect("notify::selected", lambda *_: self.invalidate(keep=True))
         self.backend.connect("notify::selected", lambda *_: self.invalidate(keep=True))
+        self.trace.connect("toggled", self.trace_changed)
         self.code.connect("toggled", lambda *_: self.invalidate(keep=True))
         self.excerpt.get_buffer().connect("changed", self.invalidate)
         self.entry.get_buffer().connect("changed", self.edit_entry)
@@ -161,6 +167,10 @@ class Window:
         for w in self.widgets:
             w.set_sensitive(not self.busy)
         self.code.set_visible(bool(self.state.repo))
+        size = self.draft.outcome_chars if self.draft else 0
+        self.trace.set_visible(bool(self.reviewing and size))
+        self.trace.set_sensitive(not self.busy)
+        self.trace.set_label(f"Trace outcome   ·   {size:,} source characters")
         self.detach.set_sensitive(not self.busy and bool(self.state.repo))
         self.reset.set_sensitive(not self.busy and self.draft is not None)
         self.excerpt.set_editable(not self.busy)
@@ -205,15 +215,18 @@ class Window:
                     self.log.get_end_iter(),
                     "This Claude session already knows earlier turns. Only changed fields and the question will be added.\n\n",
                 )
-            for k, v in self.draft.fields.items():
+            titles = {"code_now": "Source excerpts", "outcome_candidates": "Possible return paths"}
+            fields = self.draft.fields
+            for k in sorted(fields, key=lambda name: name != "outcome_candidates"):
+                v = fields[k]
                 if k == "selection":
                     continue
                 self.log.insert_with_tags_by_name(
                     self.log.get_end_iter(),
-                    ("Source excerpts" if k == "code_now" else k.capitalize()) + "\n",
+                    titles.get(k, k.capitalize()) + "\n",
                     "reply",
                 )
-                if k == "code_now":
+                if k in titles:
                     for block in v:
                         self.log.insert_with_tags_by_name(
                             self.log.get_end_iter(), block["path"] + "\n", "inline"
@@ -347,6 +360,7 @@ class Window:
         if self.updating or self.busy:
             return
         self.reviewing = False
+        self.trace.set_active(False)
         self.draft = None
         self.current_stamp = None
         if not keep:
@@ -406,6 +420,8 @@ class Window:
                 return
             self.busy, self.updating = (False, True)
             self.draft = result
+            if not result or not result.outcome_chars:
+                self.trace.set_active(False)
             self.reviewing = False
             options = ["Choose the matching turn…", "Skip transcript for this passage"]
             options.extend(m.label() for m in self.state.matches)
@@ -452,7 +468,12 @@ class Window:
             elif self.draft and intent == "ask" and (not self.reviewing):
                 self.submit()
 
-        self.worker(lambda: self.state.prepare(text, q, model, include, chosen), done)
+        trace = self.trace.get_active()
+        self.worker(lambda: self.state.prepare(text, q, model, include, chosen, trace=trace), done)
+
+    def trace_changed(self, *_):
+        if self.reviewing and not self.busy and not self.updating:
+            self.refresh("review")
 
     def show_origin(self):
         if not self.state.repo:
@@ -462,7 +483,9 @@ class Window:
             origin = f"Turn {self.draft.match.turn}"
         else:
             origin = "Transcript skipped" if self.selection() == "manual" else "No transcript match"
-        count = len(self.draft.fields.get("code_now", []))
+        count = len(self.draft.fields.get("code_now", [])) + len(
+            self.draft.fields.get("outcome_candidates", [])
+        )
         mode = "warm Claude" if self.draft.reuse else "same chat" if self.history() else "new chat"
         self.info.set_text(
             f"{origin}  ·  {count} code excerpt{('s' if count != 1 else '')}  ·  {mode}"

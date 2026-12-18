@@ -9,7 +9,7 @@ from pathlib import Path
 
 from sidenote.common import clip, usable_file
 
-from . import http
+from . import http, outcome
 
 SUFFIXES = {
     ".ts",
@@ -140,6 +140,10 @@ class Repository:
             return []
 
     def search(self, quote, question, focus):
+        return self.lookup(quote, question, focus)[0]
+
+    def lookup(self, quote, question, focus):
+        """Keep optional outcome evidence separate from the default request."""
         direct = quote + "\n" + question
         strong = identifiers(direct)
         weak = identifiers(focus) - strong
@@ -158,7 +162,7 @@ class Repository:
 
         words = terms(direct)
         if not (symbols or refs):
-            return []
+            return [], []
         candidates = sorted(((weight(p), p) for p in self.paths), key=lambda k: -k[0])
         ranked = []
         sources = {}
@@ -222,10 +226,12 @@ class Repository:
             requests.sort(key=lambda hit: -hit[0])
             best = requests[0]
             if len(requests) == 1 or best[0] > requests[1][0]:
-                return http.request_evidence(sources, *best[1:])
+                _, caller, _, field_name, request = best
+                blocks = http.request_evidence(sources, *best[1:])
+                return blocks, outcome.trace(sources, caller, request[0], field_name, blocks)
         ranked.sort(key=lambda k: (-k[0], k[1]))
         return [
             {"path": name, "lines": lines}
             for score, name, lines in ranked[:2]
             if score >= 0.6 * ranked[0][0]
-        ]
+        ], []

@@ -34,6 +34,14 @@ The default choice is Claude when available, otherwise Codex. Sign in to the des
 4. Ask your question with **Enter**. Use **Shift + Enter** for a new line. A new or changed workspace snapshot requires review. Press **Send** or Enter again to submit. An unchanged follow-up can go directly to the provider. A passage-only chat sends on Enter.
 5. Use the copy icon (**Copy Markdown**) beside **Inspect context** to keep the original formatting. The arrow beside the provider changes to **Stop** during a request.
 
+### Follow an HTTP result
+
+With **Source code** on, choose **Inspect context**. If SideNote finds additional return paths for a JS or TS request, a **Trace outcome** checkbox appears below the selection. It starts off. Check it to preview the added lines under **Possible return paths**. Compare the two handlers, any fallback and the caller’s response before choosing **Send**. Toggling the option never calls a provider.
+
+The choice stays active for follow-ups on the same selection. Changing the selection, workspace or provider resets it. The count beside the checkbox measures source characters, excluding filenames and message formatting. A missing option means the local search found no extra evidence for this selection.
+
+### Hide, reset or quit
+
 **Esc** and the **×** button hide the window while keeping any request running. The **…** menu in the title bar has three actions.
 
 | Action | Effect |

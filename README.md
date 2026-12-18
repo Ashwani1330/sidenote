@@ -46,6 +46,8 @@ Choose **… → Quit** after the preview. For live questions, sign in to either
 
 Use **Inspect context** to see the evidence, **Source code** to control file excerpts and **… → Detach** for a passage-only chat. An unchanged follow-up can send immediately on Enter. The selected CLI can send data to its provider and consume your usage allowance. [See what leaves the machine](docs/privacy.md).
 
+For a question like “What does the caller receive if this fails?”, open **Inspect context**. When SideNote finds related JavaScript or TypeScript code, **Trace outcome** lets you review and include the return path. [See an example](docs/architecture.md#following-the-result-back).
+
 ### Open from anywhere with niri
 
 ```sh
